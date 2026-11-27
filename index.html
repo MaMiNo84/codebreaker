@@ -138,8 +138,9 @@ a.btn-g,a.btn-g:visited{color:var(--ink)}
 @keyframes flipout{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 @keyframes flipin{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 .tipcard{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);width:calc(100% - 24px);max-width:436px;background:#17171B;border-radius:20px;padding:16px;box-shadow:0 20px 50px rgba(0,0,0,.75),inset 0 0 0 1px rgba(250,204,21,.35);z-index:30;animation:tipin .35s cubic-bezier(.2,.8,.3,1) .3s both}
+@keyframes toastin{from{opacity:0;transform:translate(-50%,-14px)}to{opacity:1;transform:translate(-50%,0)}}
 @keyframes tipin{from{opacity:0;transform:translate(-50%,24px)}to{opacity:1;transform:translate(-50%,0)}}
-.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#18181B;color:var(--ink);padding:12px 18px;border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.6),inset 0 0 0 1px rgba(255,255,255,.14);font-size:15px;font-weight:600;z-index:50;animation:rise .3s ease both;max-width:90vw;text-align:center}
+.toast{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translateX(-50%);background:#18181B;color:var(--ink);padding:12px 18px;border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.6),inset 0 0 0 1px rgba(255,255,255,.14);font-size:15px;font-weight:600;z-index:50;animation:toastin .3s ease both;max-width:90vw;text-align:center}
 .sheetbg{position:fixed;inset:0;background:rgba(8,6,4,.7);z-index:40;display:flex;align-items:flex-end;justify-content:center;animation:fade .2s ease both}
 .sheet{width:100%;max-width:460px;max-height:88vh;overflow:auto;background:#111114;border-radius:24px 24px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px rgba(0,0,0,.6);animation:up .3s cubic-bezier(.2,.8,.3,1) both}
 .sheet h2{margin:0 0 12px;font-size:24px;font-weight:800}
@@ -2663,7 +2664,7 @@ var qrcode = function() {
     var need = G.order.filter(function (p) { return G.players[p].connected; });
     if (need.length && need.every(function (p) { return G.nextReady[p]; })) startRound(G, G.round.n + 1);
   }
-  function logLine(b, s) { b.log.unshift(s); b.log = b.log.slice(0, 2); }
+  function logLine(b, s) { b.log.unshift(s.charAt(0).toUpperCase() + s.slice(1)); b.log = b.log.slice(0, 2); }
   function hintsCharged(G, pid) { return (G.hintLog[pid] || []).filter(function (h) { return h.kind !== 'nothing'; }).length; }
   // A hint only explains key pegs the player already has: which guessed peg was right, or which colour is elsewhere.
   function makeHint(G, pid, bid) {
