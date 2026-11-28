@@ -930,7 +930,7 @@
     var cls = 'row' + (m.live ? ' live' + (opts.blue ? ' blue' : '') : '') + (!m.g && !m.live ? ' empty' : '') + (interactive ? ' act' : '');
     var fixed = m.g && m.g.fixed;
     var by = showBy && m.g && m.g.by && L.G.players[m.g.by] ? '<span class="peg ' + tok(m.g.by) + '" style="display:inline-block;width:8px;height:8px;margin-left:3px;vertical-align:1px"></span>' : '';
-    return '<div class="' + cls + '"><div class="rn' + (fixed ? ' fx' : '') + '"' + (fixed ? ' title="Score was corrected" aria-label="Row ' + (m.r + 1) + ', score was corrected"' : '') + '>' + (m.r + 1) + (fixed ? '!' : '') + by + '</div><div class="pegs">' + holes + '</div>' + keysHtml(m.keys, rk) + '</div>';
+    return '<div class="' + cls + '"><div class="rn' + (fixed ? ' corr' : '') + '"' + (fixed ? ' title="Score was corrected" aria-label="Row ' + (m.r + 1) + ', score was corrected"' : '') + '>' + (m.r + 1) + (fixed ? '!' : '') + by + '</div><div class="pegs">' + holes + '</div>' + keysHtml(m.keys, rk) + '</div>';
   }
   function hintMarks() {
     var marks = {};
@@ -1306,7 +1306,7 @@
       var gs = R.boards[fb].guesses;
       for (var r = gs.length - 1; r >= Math.max(0, gs.length - 3); r--) {
         var g = gs[r];
-        rows += '<div class="row" style="height:36px"><div class="rn' + (g.fixed ? ' fx' : '') + '">' + (r + 1) + (g.fixed ? '!' : '') + '</div><div class="pegs">' + g.pegs.map(function (c) { return '<div class="hole"><div class="peg ' + c + '"></div></div>'; }).join('') + '</div><div class="keys">' + [0, 1, 2, 3].map(function (i) { var k = g.keys[i]; return '<div class="khole">' + (k ? '<div class="peg ' + (k === 'b' ? 'kb' : 'kp') + '"></div>' : '') + '</div>'; }).join('') + '</div></div>';
+        rows += '<div class="row" style="height:36px"><div class="rn' + (g.fixed ? ' corr' : '') + '">' + (r + 1) + (g.fixed ? '!' : '') + '</div><div class="pegs">' + g.pegs.map(function (c) { return '<div class="hole"><div class="peg ' + c + '"></div></div>'; }).join('') + '</div><div class="keys">' + [0, 1, 2, 3].map(function (i) { var k = g.keys[i]; return '<div class="khole">' + (k ? '<div class="peg ' + (k === 'b' ? 'kb' : 'kp') + '"></div>' : '') + '</div>'; }).join('') + '</div></div>';
       }
     }
     var whose = maker === me() ? 'your' : nm(maker) + '’s', head, sub;
