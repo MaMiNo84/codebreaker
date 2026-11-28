@@ -57,7 +57,7 @@
       v: 3, code: code, game: 0, seq: 0, tick: 0, phase: 'lobby',
       players: { host: { name: cleanName(prof && prof.name), token: tok, ready: false, connected: true, id: null } },
       order: ['host'],
-      rules: { turns: 2, mode: 'own', finish: 'all', rows: 10, repeats: true, check: 'each', penalty: 1, hints: 2, hintCost: 1, style: localStyle() },
+      rules: { turns: 2, scoring: 'maker', mode: 'own', finish: 'all', rows: 10, repeats: true, check: 'each', penalty: 1, hints: 2, hintCost: 1, style: localStyle() },
       firstMaker: 'host', agreed: {}, scores: {}, history: [], makers: [], round: null, nextReady: {},
       hintLog: {}, notices: []
     };
@@ -140,11 +140,23 @@
     var ids = Object.keys(R.boards);
     if (ids.every(function (id) { return R.boards[id].state === 'done'; })) finishRound(G);
   }
+  // Two ways to score, picked by the host:
+  //  'maker'   (the original board game) the Codemaker gets 1 point per guess used on every board, +1 per board that never cracks it.
+  //  'breaker' a Codebreaker who cracks the code gets (rows - guesses used + 1): guess 1 is worth the most, the last row 1, not cracked 0.
+  //            On a shared board every Codebreaker on the team gets the team's points. The Codemaker scores nothing.
+  // Either way, hints cost the asker and corrected scores cost the Codemaker.
+  function scoringOf(G) { return G.rules.scoring === 'breaker' ? 'breaker' : 'maker'; }
   function finishRound(G) {
-    var R = G.round, results = {}, makerPts = 0;
+    var R = G.round, results = {}, makerPts = 0, scoring = scoringOf(G);
     Object.keys(R.boards).forEach(function (id) {
-      var b = R.boards[id], used = b.guesses.length, p = R.firstWin ? (id === R.firstWin ? used : 0) : used + (b.cracked ? 0 : 1), wrong = [];
-      makerPts += p;
+      var b = R.boards[id], used = b.guesses.length, wrong = [], p;
+      if (scoring === 'breaker') {
+        p = b.cracked ? G.rules.rows - used + 1 : 0;
+        (id === 'team' ? R.crackers : [id]).forEach(function (q) { if (G.scores[q] !== undefined) G.scores[q] += p; });
+      } else {
+        p = R.firstWin ? (id === R.firstWin ? used : 0) : used + (b.cracked ? 0 : 1);
+        makerPts += p;
+      }
       b.guesses.forEach(function (g, i) {
         var f = feedback(R.secret, g.pegs);
         if (f.b !== count(g.keys, 'b') || f.w !== count(g.keys, 'w')) wrong.push(i + 1);
@@ -152,8 +164,8 @@
       results[id] = { name: id === 'team' ? 'Team' : (G.players[id] ? G.players[id].name : ''), cracked: b.cracked, stopped: !!(R.firstWin && id !== R.firstWin), used: used, pts: p, wrong: wrong, fixed: b.guesses.filter(function (g) { return g.fixed; }).length };
     });
     if (G.scores[R.maker] !== undefined) G.scores[R.maker] += makerPts;
-    R.result = { results: results, makerPts: makerPts, penalty: R.penalty, firstWin: R.firstWin || null };
-    G.history.push({ n: R.n, maker: R.maker, makerName: G.players[R.maker] ? G.players[R.maker].name : '', makerPts: makerPts, penalty: R.penalty, mode: R.mode, results: results });
+    R.result = { results: results, makerPts: makerPts, penalty: R.penalty, firstWin: R.firstWin || null, scoring: scoring };
+    G.history.push({ n: R.n, maker: R.maker, makerName: G.players[R.maker] ? G.players[R.maker].name : '', makerPts: makerPts, penalty: R.penalty, mode: R.mode, results: results, scoring: scoring });
     G.phase = 'reveal'; G.nextReady = {};
   }
   function checkNextReady(G) {
@@ -215,6 +227,7 @@
         if ([1, 2, 3].indexOf(a.turns) >= 0) G.rules.turns = a.turns;
         if (a.mode === 'own' || a.mode === 'team') G.rules.mode = a.mode;
         if (a.finish === 'all' || a.finish === 'first') G.rules.finish = a.finish;
+        if (a.scoring === 'maker' || a.scoring === 'breaker') G.rules.scoring = a.scoring;
         if (a.style === 'noir' || a.style === 'hacker') G.rules.style = a.style;
         if ([8, 10, 12].indexOf(a.rows) >= 0) G.rules.rows = a.rows;
         if (typeof a.repeats === 'boolean') G.rules.repeats = a.repeats;
@@ -1113,6 +1126,7 @@
       '<div style="display:flex;align-items:center;justify-content:space-between"><div class="lab">SETTINGS</div><div style="font-size:12px;color:var(--mut2)">' + (host ? 'You choose' : nm('host') + ' chooses') + '</div></div>' +
       line('Style', 'Everyone in this game sees the same style.', seg('style', ['noir', 'hacker'], ['Noir', 'Hacker'])) +
       line('Turns as Codemaker', 'Each player · ' + rounds + ' rounds in total', seg('turns', [1, 2, 3])) +
+      line('Scoring', r.scoring === 'breaker' ? 'Codebreakers score: the fewer guesses, the more points. With ' + r.rows + ' rows, cracking it on guess 1 is worth ' + r.rows + ', on the last row 1, not cracked 0. The Codemaker scores nothing.' : 'As in the original board game: the Codemaker gets 1 point for every guess the Codebreakers need, +1 for a code that’s never cracked. Codebreakers score nothing.', seg('scoring', ['maker', 'breaker'], ['Codemaker scores', 'Codebreakers score'])) +
       (multi ? line('Codebreakers play on', r.mode === 'team' ? 'One shared board: Codebreakers take turns, one row each, and crack the code together.' : 'Their own board: everyone races to crack the same code.', seg('mode', ['own', 'team'], ['Own boards', 'One shared board'])) : '') +
       (multi && r.mode === 'own' ? line('Round ends', r.finish === 'first' ? 'As soon as one Codebreaker cracks the code. The Codemaker scores only the winner’s guesses.' : 'When every Codebreaker has cracked the code or run out of rows.', seg('finish', ['all', 'first'], ['When all are done', 'First to crack'])) : '') +
       line('Rows to crack the code', '', seg('rows', [8, 10, 12])) +
@@ -1135,6 +1149,7 @@
     var brCard = '<div class="wood" style="border-radius:20px;padding:16px;display:flex;align-items:center;gap:14px;animation:inR .55s cubic-bezier(.2,.8,.3,1.2) 3.8s both"><div style="display:flex">' + brs.map(function (p, i) { return '<div class="peg ' + tok(p) + '" style="width:' + (brs.length > 1 ? 34 : 44) + 'px;height:' + (brs.length > 1 ? 34 : 44) + 'px;' + (i ? 'margin-left:-10px;' : '') + 'box-shadow:0 0 0 3px #141418"></div>'; }).join('') + '</div><div style="flex:1;min-width:0"><div style="font-size:18px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + brs.map(who).join(', ') + '</div><div style="font-size:14px;color:var(--wink);margin-top:2px">' + sub + '</div></div>' + roleChip(false) + '</div>';
     var title = R.n === 1 ? 'Let the<br>cracking begin' : (R.n === total ? 'Final<br>round' : 'A fresh<br>code');
     var next = G.makers[R.n];
+    var scoreLine = scoringOf(G) === 'breaker' ? 'Codebreakers score: guess 1 is worth ' + G.rules.rows + ', the last row 1' : (maker === me() ? 'You score' : nm(maker) + ' scores') + ' 1 point for every guess';
     var swapLine = next ? 'Next round ' + (next === me() ? 'you make' : nm(next) + ' makes') + ' the code' : 'Last round: every point counts';
     var mk = esc((P(maker) && P(maker).name) || 'Player');
     var lines = ['<span class="tn">CASE FILE #' + esc(G.code) + '</span><span class="th">&gt; connect ' + esc(G.code.toLowerCase()) + ' ... ok</span>', '<span class="tn">SUSPECT: ' + mk.toUpperCase() + '</span><span class="th">&gt; target: ' + mk.toLowerCase() + '</span>', '<span class="tn">ROUND ' + R.n + ' OF ' + total + '</span><span class="th">&gt; payload ' + R.n + '/' + total + ' armed</span>'];
@@ -1145,7 +1160,7 @@
       '<div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:16px;position:relative;z-index:1">' +
       '<div style="text-align:center;animation:rise .5s ease 3.25s both"><div style="font:700 13px Inter,sans-serif;letter-spacing:.2em;color:var(--gold)">ROUND ' + R.n + ' OF ' + total + '</div><div class="disp" style="font-size:44px;font-weight:800;line-height:1.05;margin-top:10px">' + title + '</div></div>' +
       makerCard + brCard +
-      '<div style="display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;color:var(--mut);text-align:center;animation:rise .5s ease 4.05s both"><span style="color:var(--gold);display:flex">' + I.swap + '</span>' + swapLine + '</div></div>' +
+      '<div style="display:flex;flex-direction:column;align-items:center;gap:6px;font-size:14px;color:var(--mut);text-align:center;animation:rise .5s ease 4.05s both"><div style="color:#E4E4E7">' + scoreLine + '</div><div style="display:flex;align-items:center;gap:8px"><span style="color:var(--gold);display:flex">' + I.swap + '</span>' + swapLine + '</div></div></div>' +
       '<div style="animation:rise .5s ease 4.3s both;position:relative;z-index:1"><button class="btn btn-p" data-a="introDone">To the board</button></div></div>';
   }
   function scrMakerSet() {
@@ -1197,9 +1212,16 @@
     var left = hintsLeft(), can = left > 0 && b.guesses.length > 0;
     return '<button class="btn btn-g sm" data-a="hintMenu" style="width:auto;padding:0 12px;flex:none;min-height:36px;font-size:13px"' + (can ? '' : ' disabled') + '>' + I.bulb + (left > 0 ? 'Hint · ' + left + ' left' : 'No hints left') + '</button>';
   }
+  // What the next guess is worth, in the words of the game's scoring.
+  function stakeText(k) {
+    var G = L.G, R = G.round;
+    if (scoringOf(G) === 'breaker') return 'Crack it on this guess: +' + (G.rules.rows - k + 1) + (R.mode === 'team' ? ' each' : '');
+    return 'Every guess is +1 for ' + (R.maker === me() ? 'you' : nm(R.maker));
+  }
   function scrBreakerGuess() {
     var G = L.G, R = G.round, bid = myBid(), b = R.boards[bid], full = b.cur.every(Boolean), k = b.guesses.length + 1;
     var hint = L.held ? 'Holding ' + CN[L.held] + ': tap a position in row ' + k : (R.mode === 'team' ? 'Your turn! ' : '') + 'Pick up a peg, then tap a position.';
+    hint += '<div class="stake">' + stakeText(k) + '</div>';
     return '<div class="scr" data-k="bguess' + gk() + '">' + gameHdr('Guess ' + k + '/' + G.rules.rows + ' ' + roleChip(false)) + connBanner() + othersStrip() +
       boardHtml(b, bid, { interactive: true }) +
       '<div style="display:flex;align-items:center;gap:10px;min-height:36px"><div class="hint" style="flex:1;text-align:left">' + hint + '</div>' + hintButton(b) + '</div>' +
@@ -1295,7 +1317,7 @@
     var fixed = x.fixed ? ' · ' + x.fixed + ' score' + (x.fixed > 1 ? 's' : '') + ' corrected' : '';
     var icon = id === 'team' ? '<div style="display:flex">' + crackers().map(function (p, i) { return '<div class="peg ' + tok(p) + '" style="width:22px;height:22px;' + (i ? 'margin-left:-8px;' : '') + '"></div>'; }).join('') + '</div>' : '<div class="peg ' + tok(id) + '" style="width:26px;height:26px"></div>';
     var name = id === 'team' ? 'Team (' + crackers().map(who).join(', ') + ')' : who(id);
-    return '<div class="card" style="padding:10px 12px">' + icon + '<div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + name + '</div><div style="font-size:13px;color:var(--mut);margin-top:2px">' + main + fixed + '</div></div><div style="font:700 14px Inter,sans-serif;color:var(--gold2);white-space:nowrap">' + (x.pts ? '+' + x.pts + ' to ' + (R.maker === me() ? 'you' : nm(R.maker)) : '—') + '</div></div>';
+    return '<div class="card" style="padding:10px 12px">' + icon + '<div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + name + '</div><div style="font-size:13px;color:var(--mut);margin-top:2px">' + main + fixed + '</div></div><div style="font:700 14px Inter,sans-serif;color:var(--gold2);white-space:nowrap">' + (!x.pts ? '—' : (res.scoring === 'breaker' ? '+' + x.pts + (id === 'team' ? ' each' : '') : '+' + x.pts + ' to ' + (R.maker === me() ? 'you' : nm(R.maker)))) + '</div></div>';
   }
   function scrReveal() {
     var G = L.G, R = G.round, res = R.result, maker = R.maker, total = totalRounds();
@@ -1328,6 +1350,8 @@
     var penLine = res.penalty ? '<div class="banner warn">' + I.warn + '<div class="grow">' + (maker === me() ? 'You' : nm(maker)) + ' corrected wrong scores this round (' + fmt(-res.penalty) + ')</div></div>' : '';
     var net = res.makerPts - (res.penalty || 0);
     var anyCracked = ids.some(function (p) { return res.results[p].cracked; });
+    var makerCard = '<div class="card" style="border-radius:18px;padding:14px 16px"><div class="peg ' + tok(maker) + '" style="width:32px;height:32px"></div><div style="flex:1"><div style="font-size:16px;font-weight:700">' + (maker === me() ? 'You earn ' : nm(maker) + ' earns ') + pts(net) + '</div><div style="font-size:13px;color:var(--mut);margin-top:2px">' + (res.firstWin ? 'One per guess the winner needed' : 'One per guess used, +1 for each board that never cracked it') + (res.penalty ? ', ' + fmt(-res.penalty) + ' for wrong scores' : '') + '</div></div><div class="brass disp" style="width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;animation:badge .5s cubic-bezier(.3,.7,.4,1.3) 2.4s both">' + (net >= 0 ? '+' : '') + fmt(net) + '</div></div>';
+    var breakerCard = '<div class="card" style="border-radius:18px;padding:14px 16px"><div class="peg ' + tok(maker) + '" style="width:32px;height:32px"></div><div style="flex:1"><div style="font-size:16px;font-weight:700">Codebreakers score</div><div style="font-size:13px;color:var(--mut);margin-top:2px">Cracked on guess 1 = ' + pts(G.rules.rows) + ', on the last row 1, not cracked 0. ' + (maker === me() ? 'You' : nm(maker)) + ' scored nothing' + (res.penalty ? ' and lost ' + pts(res.penalty) + ' for wrong scores' : '') + '.</div></div></div>';
     var stamp = '<div class="stamp' + (anyCracked ? '' : ' gold') + '" style="position:relative;display:inline-block;margin-top:12px;font-size:26px;animation-delay:2.1s">' + (anyCracked ? '<span class="tn">Cracked</span><span class="th">Access granted</span>' : '<span class="tn">Unbroken</span><span class="th">Access denied</span>') + '</div>';
     var fx = '<div class="fx fx-flash" style="animation-delay:1.3s"></div><div class="fx fx-alarm' + (anyCracked ? '' : ' deny') + '"></div><div class="fx fx-edge' + (anyCracked ? '' : ' deny') + '"></div>';
     return '<div class="scr shake" data-k="reveal' + gk() + '" style="gap:14px">' + fx +
@@ -1338,7 +1362,7 @@
       '<div class="tape revealshield" style="position:absolute;inset:10px;border-radius:14px;display:flex;align-items:center;justify-content:center"><span class="tag">' + I.lock + '<span class="tn">CLASSIFIED</span><span class="th">ENCRYPTED</span></span></div></div>' + rows + '</div>' +
       '<div style="text-align:center;animation:rise .5s ease 1.6s both"><div class="disp" style="font-size:38px;font-weight:800;line-height:1.05">' + head + '</div><p style="margin:8px 0 0;font-size:15px;color:var(--mut)">' + sub + '</p>' + stamp + '</div>' +
       '<div style="display:flex;flex-direction:column;gap:8px;animation:rise .5s ease 2s both">' +
-      '<div class="card" style="border-radius:18px;padding:14px 16px"><div class="peg ' + tok(maker) + '" style="width:32px;height:32px"></div><div style="flex:1"><div style="font-size:16px;font-weight:700">' + (maker === me() ? 'You earn ' : nm(maker) + ' earns ') + pts(net) + '</div><div style="font-size:13px;color:var(--mut);margin-top:2px">' + (res.firstWin ? 'One per guess the winner needed' : 'One per guess used, +1 for each board that never cracked it') + (res.penalty ? ', ' + fmt(-res.penalty) + ' for wrong scores' : '') + '</div></div><div class="brass disp" style="width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;animation:badge .5s cubic-bezier(.3,.7,.4,1.3) 2.4s both">' + (net >= 0 ? '+' : '') + fmt(net) + '</div></div>' +
+      (res.scoring === 'breaker' ? breakerCard : makerCard) +
       ids.map(function (id) { return resultLine(id, res.results[id]); }).join('') + penLine + checks + '</div>' +
       '<div class="bottom" style="animation:rise .5s ease 2.6s both"><button class="btn btn-p" data-a="revealDone">' + (R.n >= total ? 'See the final score' : 'Next round') + '</button></div></div>';
   }
@@ -1346,7 +1370,12 @@
     var G = L.G, R = G.round, res = R.result, maker = R.maker, nextMaker = G.makers[R.n];
     var sorted = G.order.slice().sort(function (a, b) { return (G.scores[b] || 0) - (G.scores[a] || 0); });
     var mine = ((G.hintLog && G.hintLog[me()]) || []).filter(function (h) { return h.n === R.n && h.kind !== 'nothing'; }).length;
-    var delta = function (p) { return p === maker ? res.makerPts - (res.penalty || 0) : (p === me() ? -mine * G.rules.hintCost : 0); };
+    var gained = function (p) {
+      if (res.scoring !== 'breaker') return 0;
+      var x = res.results[p] || (R.mode === 'team' && R.crackers.indexOf(p) >= 0 ? res.results.team : null);
+      return x ? x.pts : 0;
+    };
+    var delta = function (p) { return p === maker ? res.makerPts - (res.penalty || 0) : gained(p) - (p === me() ? mine * G.rules.hintCost : 0); };
     var board = sorted.map(function (p, i) {
       var d = delta(p);
       return '<div style="display:flex;align-items:center;gap:10px;min-height:40px' + (i ? ';border-top:1px solid rgba(255,255,255,.06)' : '') + '"><div style="width:18px;font:700 13px Inter,sans-serif;color:var(--mut)">' + (i + 1) + '</div><div class="peg ' + tok(p) + '" style="width:22px;height:22px"></div><div style="flex:1;font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + who(p) + '</div>' +
@@ -1377,9 +1406,10 @@
       return '<div style="display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:16px;' + (win ? 'background:rgba(var(--goldrgb),.1);box-shadow:inset 0 0 0 1.5px rgba(var(--goldrgb),.55)' : 'background:rgba(255,255,255,.05)') + '"><div class="disp" style="width:20px;font-size:18px;font-weight:800;color:' + (win ? 'var(--gold)' : 'var(--mut)') + '">' + (i + 1) + '</div><div class="peg ' + tok(p) + '" style="width:28px;height:28px"></div><div style="flex:1;font-size:16px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + who(p) + '</div><div class="disp" style="font-size:26px;font-weight:800">' + fmt(G.scores[p]) + '</div></div>';
     }).join('');
     var rounds = G.history.map(function (h, i) {
-      var parts = Object.keys(h.results).map(function (id) { var x = h.results[id]; return esc(id === me() ? 'You' : x.name) + ' ' + (x.cracked ? x.used : '✗'); }).join(' · ');
+      var bk = h.scoring === 'breaker';
+      var parts = Object.keys(h.results).map(function (id) { var x = h.results[id]; return esc(id === me() ? 'You' : x.name) + ' ' + (x.cracked ? x.used + (bk ? ' (+' + x.pts + ')' : '') : '✗'); }).join(' · ');
       var net = h.makerPts - (h.penalty || 0);
-      return '<div style="display:flex;align-items:center;gap:12px;min-height:52px;' + (i < G.history.length - 1 ? 'border-bottom:1px solid rgba(255,255,255,.06)' : '') + '"><div class="disp" style="width:22px;font-size:16px;font-weight:800;color:var(--gold2)">' + h.n + '</div><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600">' + (h.maker === me() ? 'You' : esc(h.makerName)) + ' hid the code</div><div style="font-size:12px;color:var(--mut);margin-top:2px">' + parts + (h.penalty ? ' · ' + fmt(-h.penalty) + ' wrong scores' : '') + '</div></div><div style="font:700 14px Inter,sans-serif">' + (net >= 0 ? '+' : '') + fmt(net) + '</div></div>';
+      return '<div style="display:flex;align-items:center;gap:12px;min-height:52px;' + (i < G.history.length - 1 ? 'border-bottom:1px solid rgba(255,255,255,.06)' : '') + '"><div class="disp" style="width:22px;font-size:16px;font-weight:800;color:var(--gold2)">' + h.n + '</div><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600">' + (h.maker === me() ? 'You' : esc(h.makerName)) + ' hid the code</div><div style="font-size:12px;color:var(--mut);margin-top:2px">' + parts + (h.penalty ? ' · ' + fmt(-h.penalty) + ' wrong scores' : '') + '</div></div><div style="font:700 14px Inter,sans-serif">' + (bk && !net ? '' : (net >= 0 ? '+' : '') + fmt(net)) + '</div></div>';
     }).join('');
     var hostBtns = L.role === 'host' ? '<button class="btn btn-p" data-a="rematch">Play again</button>' : '<div style="text-align:center;font-size:14px;color:var(--mut)">' + nm('host') + ' can start a new game</div>';
     return '<div class="scr" data-k="final' + G.game + '" style="gap:16px">' + '<div class="fx fx-flash" style="animation-delay:.25s"></div><div class="fx fx-flash" style="animation-delay:.9s"></div><div class="fx fx-spot"></div>' +
@@ -1429,7 +1459,7 @@
         '<li>A Codebreaker fills the 4 positions of the next row with a guess, then hands the board to the Codemaker.</li>' +
         '<li>The Codemaker places one key peg per match: <b>gold</b> = right colour in the right position, <b>white</b> = right colour in the wrong position. The order of key pegs doesn’t matter.</li>' +
         '<li>Example:' + SCORE_EXAMPLE + '</li>' +
-        '<li>Four gold pegs means the code is cracked. The Codemaker scores 1 point per guess used on every board, plus 1 for each board that never cracks it.</li>' +
+        '<li>Four gold pegs means the code is cracked. Scoring is a setting.' + (G && G.rules && G.rules.scoring === 'breaker' ? ' <b>This game: Codebreakers score.</b>' : (G && G.rules ? ' <b>This game: the Codemaker scores.</b>' : '')) + '<br><b>Codemaker scores</b> (the original board game): 1 point per guess used on every board, plus 1 for each board that never cracks it.<br><b>Codebreakers score</b>: crack it in fewer guesses for more points. With 10 rows, guess 1 is worth 10, the last row 1, not cracked 0.</li>' +
         '<li>With 3 or more players, Codebreakers either race on their own boards or share one board and take turns, one row each.</li>' +
         '<li>If the game uses hints, a Codebreaker can ask which peg one of their key pegs is about. It costs points, and it never reveals a colour you haven’t played.</li>' +
         '<li>With “Score check: every guess”, a wrong score is refused and costs the Codemaker points. Everyone sees it was corrected.</li>' +
@@ -1630,7 +1660,7 @@
     toLobby: function () { act({ type: 'toLobby' }); },
     firstMaker: function (d) { act({ type: 'firstMaker', p: d.p }); },
     toss: function () { var o = L.G.order; act({ type: 'firstMaker', p: o[randInt(o.length)] }); toast('Picked at random'); },
-    rule: function (d) { var a = { type: 'rules' }; a[d.k] = ['check', 'mode', 'finish', 'style'].indexOf(d.k) >= 0 ? d.v : +d.v; act(a); },
+    rule: function (d) { var a = { type: 'rules' }; a[d.k] = ['check', 'mode', 'finish', 'style', 'scoring'].indexOf(d.k) >= 0 ? d.v : +d.v; act(a); },
     toggle: function (d) { var a = { type: 'rules' }; a[d.k] = !L.G.rules[d.k]; act(a); },
     agree: function (d) { act({ type: 'agree', on: d.on === '1' }); },
     start: function () { act({ type: 'start' }); },
