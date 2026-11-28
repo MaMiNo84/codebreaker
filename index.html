@@ -215,8 +215,8 @@ html,body{background:#050608}
 .coderow{background:linear-gradient(180deg,rgba(0,0,0,.55),rgba(0,0,0,.3))}
 .btn{font-family:'Bebas Neue',Impact,sans-serif!important;font-weight:400!important;font-size:22px!important;letter-spacing:.07em;line-height:1!important}
 .btn.sm{font-size:18px!important}
-.btn-p{background:linear-gradient(180deg,#FEF08A 0%,#FACC15 42%,#D9A406 100%);color:#0A0A0A;box-shadow:0 4px 0 #7C5A03,0 14px 28px -8px rgba(var(--goldrgb),.4),inset 0 1px 0 rgba(255,255,255,.65);text-shadow:0 1px 0 rgba(255,255,255,.35)}
-.btn-p:active{transform:translateY(3px);box-shadow:0 1px 0 #7C5A03,0 6px 14px -6px rgba(var(--goldrgb),.3),inset 0 1px 0 rgba(255,255,255,.5)}
+.btn-p{background:linear-gradient(180deg,#FAFAFA 0%,#D4D4D8 46%,#9A9DA5 100%);color:#0A0A0A;box-shadow:0 4px 0 #3A3C42,0 14px 28px -8px rgba(0,0,0,.85),inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(0,0,0,.15);text-shadow:0 1px 0 rgba(255,255,255,.5)}
+.btn-p:active{transform:translateY(3px);box-shadow:0 1px 0 #3A3C42,0 6px 14px -6px rgba(0,0,0,.85),inset 0 1px 0 rgba(255,255,255,.7)}
 .btn-g{background:linear-gradient(180deg,#25282e,#15171b);color:var(--ink);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 0 0 1px rgba(0,0,0,.9),0 3px 0 #040405}
 .btn-g:active{transform:translateY(2px);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 0 0 1px rgba(0,0,0,.9),0 1px 0 #040405}
 .btn:disabled,.btn.off{background:linear-gradient(180deg,#16181b,#0f1013);color:#6B6B75;box-shadow:inset 0 0 0 1px rgba(255,255,255,.05);text-shadow:none;transform:none}
@@ -512,6 +512,9 @@ html[data-theme="hacker"],html[data-theme="hacker"] body{background:#010302}
 .stake{margin-top:3px;font-size:12px;color:var(--gold2);opacity:.9}
 .hole.sealed{animation:sealed 1.6s ease-in-out infinite}
 @keyframes sealed{0%,100%{opacity:.45}50%{opacity:1}}
+/* noir: text buttons in steel too (hacker keeps its green) */
+.linkbtn{color:#D4D4D8;text-decoration:underline;text-decoration-color:rgba(212,212,216,.45);text-underline-offset:4px}
+[data-theme="hacker"] .linkbtn{color:var(--gold);text-decoration:none}
 </style>
 </head>
 <body>
@@ -4140,7 +4143,7 @@ var qrcode = function() {
       '<div class="brass" style="height:4px;border-radius:2px;margin-left:64px"></div>' +
       '<div style="display:flex;align-items:center;gap:12px"><div style="width:52px;font:600 12px Inter,sans-serif;color:var(--wink)">Your code</div><div style="flex:1;display:flex;justify-content:space-between">' + row(R.secret) + '</div></div></div>' +
       '<div class="wood" style="border-radius:22px;padding:16px;display:flex;gap:16px;align-items:stretch">' +
-      '<div style="display:flex;flex-direction:column;align-items:center;gap:8px"><div class="lab" style="font-size:11px">YOUR SCORE</div><div class="tray" style="border-radius:18px;padding:8px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px">' + kh + '</div><button data-a="clearKeys" style="height:32px;font:600 13px Inter,sans-serif;color:var(--gold)">Clear all</button></div>' +
+      '<div style="display:flex;flex-direction:column;align-items:center;gap:8px"><div class="lab" style="font-size:11px">YOUR SCORE</div><div class="tray" style="border-radius:18px;padding:8px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px">' + kh + '</div><button data-a="clearKeys" class="linkbtn" style="min-height:32px;height:32px;font:600 13px Inter,sans-serif">Clear all</button></div>' +
       '<div style="flex:1;display:flex;flex-direction:column;gap:8px"><div class="lab" style="font-size:11px">KEY PEGS</div>' +
       '<button class="tray" data-a="key" data-k="b"' + (full ? ' disabled' : '') + ' style="flex:1;border-radius:16px;padding:10px 12px;display:flex;align-items:center;gap:10px;text-align:left' + (full ? ';opacity:.5' : '') + '"><div class="peg kb" style="width:28px;height:28px"></div><div><div style="font:700 14px Inter,sans-serif;color:var(--gold2)">Gold</div><div style="font-size:12px;line-height:1.3;color:#D4D4D8">Right colour, right position</div></div></button>' +
       '<button class="tray" data-a="key" data-k="w"' + (full ? ' disabled' : '') + ' style="flex:1;border-radius:16px;padding:10px 12px;display:flex;align-items:center;gap:10px;text-align:left' + (full ? ';opacity:.5' : '') + '"><div class="peg kp" style="width:28px;height:28px"></div><div><div style="font:700 14px Inter,sans-serif;color:#FFFFFF">White</div><div style="font-size:12px;line-height:1.3;color:#D4D4D8">Right colour, wrong position</div></div></button></div></div>' +
