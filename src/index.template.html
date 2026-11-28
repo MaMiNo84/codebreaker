@@ -386,6 +386,129 @@ html[data-theme="hacker"],html[data-theme="hacker"] body{background:#010302}
 [data-theme="hacker"] .fx-spot{background:none}
 [data-theme="hacker"] .stamp{animation:stamp .5s cubic-bezier(.2,.9,.3,1.3) both,stampglitch 2.6s steps(1) infinite}
 @keyframes stampglitch{0%,86%,100%{clip-path:none}88%{clip-path:inset(18% 0 52% 0)}92%{clip-path:inset(56% 0 8% 0)}96%{clip-path:inset(30% 0 30% 0)}}
+
+
+/* ===================== Max: grey settings, 3D, motion ===================== */
+:root{--sel:#D4D4D8}
+[data-theme="hacker"]{--sel:#00FF7F}
+/* settings and other choices: brushed steel instead of gold */
+.seg.on{background:linear-gradient(180deg,#FAFAFA 0%,#D4D4D8 46%,#9A9DA5 100%);color:#0A0A0A;box-shadow:0 2px 0 #3A3C42,inset 0 1px 0 rgba(255,255,255,.85),inset 0 -1px 0 rgba(0,0,0,.2);text-shadow:0 1px 0 rgba(255,255,255,.4)}
+.sw{background:#08090b;box-shadow:inset 0 2px 5px rgba(0,0,0,.95),inset 0 0 0 1px rgba(255,255,255,.1)}
+.sw i{background:linear-gradient(180deg,#52555c,#2a2c31);box-shadow:0 1px 3px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.2)}
+.sw.on{background:linear-gradient(180deg,#E4E4E7,#8F929A);box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -1px 0 rgba(0,0,0,.25)}
+.sw.on i{background:linear-gradient(180deg,#26282d,#0A0A0B);box-shadow:0 1px 3px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.12)}
+.chip.steel{background:linear-gradient(180deg,#1b1d21,#0A0A0B);color:#E4E4E7;box-shadow:inset 0 0 0 1px rgba(228,228,231,.55),inset 0 1px 0 rgba(255,255,255,.12)}
+[data-theme="hacker"] .sw{background:#000;box-shadow:inset 0 0 0 1px rgba(0,255,127,.35)}
+[data-theme="hacker"] .sw i{background:#3F9E6A;box-shadow:none}
+[data-theme="hacker"] .sw.on{background:#00FF7F;box-shadow:0 0 12px rgba(0,255,127,.45)}
+[data-theme="hacker"] .sw.on i{background:#00170A}
+[data-theme="hacker"] .chip.steel{background:#000;color:#8CFFC0;box-shadow:inset 0 0 0 1px #00FF7F}
+[data-theme="hacker"] .seg.on{text-shadow:none}
+
+/* screens arrive in 3D (noir) or decrypt in (hacker) */
+#app>.scr{animation:scrin .46s cubic-bezier(.2,.8,.3,1) backwards}
+#app>.scr.shake{animation:scrin .46s cubic-bezier(.2,.8,.3,1) backwards,fxshake .6s cubic-bezier(.36,.07,.19,.97) var(--shk,1.35s) both}
+@keyframes scrin{from{opacity:0;transform:perspective(900px) translate3d(0,22px,-90px) rotateX(-7deg)}}
+[data-theme="hacker"] #app>.scr{animation-name:scrinh;animation-timing-function:steps(7,end)}
+[data-theme="hacker"] #app>.scr.shake{animation-name:scrinh,fxglitch;animation-timing-function:steps(7,end),cubic-bezier(.36,.07,.19,.97)}
+@keyframes scrinh{0%{opacity:0;clip-path:inset(0 0 100% 0)}30%{opacity:1;clip-path:inset(0 0 62% 0);transform:translateX(-5px)}55%{clip-path:inset(0 0 30% 0);transform:translateX(4px);filter:hue-rotate(40deg)}80%{clip-path:inset(0 0 6% 0);transform:translateX(-2px)}100%{clip-path:inset(0 0 0 0)}}
+
+/* the board is a thick slab tilted away from you, with a lamp sweeping across it */
+.board{position:relative;transform:perspective(900px) rotateX(8deg);transform-origin:50% 100%}
+.board.wood{box-shadow:inset 0 1px 0 rgba(255,255,255,.12),inset 0 -2px 0 rgba(0,0,0,.55),0 0 0 1px rgba(0,0,0,.85),0 2px 0 #2a2e35,0 4px 0 #1f2228,0 6px 0 #17191e,0 8px 0 #101216,0 10px 0 #050607,0 34px 44px -8px rgba(0,0,0,.95)}
+.board::after{content:'';position:absolute;top:0;bottom:0;left:-55%;width:50%;pointer-events:none;background:linear-gradient(100deg,rgba(255,255,255,0) 0,rgba(255,250,235,.07) 50%,rgba(255,255,255,0) 100%);animation:lamp 9s ease-in-out 1s infinite}
+@keyframes lamp{0%,25%{transform:translateX(0)}75%,100%{transform:translateX(330%)}}
+[data-theme="hacker"] .board{transform:perspective(900px) rotateX(7deg)}
+[data-theme="hacker"] .board.wood{box-shadow:inset 0 0 0 1px rgba(0,255,127,.45),0 2px 0 rgba(0,255,127,.32),0 4px 0 rgba(0,255,127,.2),0 6px 0 rgba(0,255,127,.12),0 8px 0 rgba(0,255,127,.06),0 0 30px rgba(0,255,127,.12),0 30px 40px -10px rgba(0,0,0,.95)}
+[data-theme="hacker"] .board::after{left:0;right:0;width:auto;top:-60px;bottom:auto;height:60px;background:linear-gradient(180deg,rgba(0,255,127,0),rgba(0,255,127,.08),rgba(0,255,127,0));animation:hscan 4.5s linear infinite}
+@keyframes hscan{from{transform:translateY(0)}to{transform:translateY(1100px)}}
+
+/* pegs drop out of the air and land with a ring */
+@keyframes drop{0%{transform:translate3d(0,-38px,0) scale(1.75);opacity:0}50%{transform:translate3d(0,2px,0) scale(.92);opacity:1}72%{transform:scale(1.05)}100%{transform:none;opacity:1}}
+.hole>.peg.drop{position:relative}
+.hole>.peg.drop::after{content:'';position:absolute;inset:-5px;border-radius:inherit;box-shadow:0 0 0 2px rgba(255,255,255,.6);opacity:0;animation:landring .5s ease-out .2s}
+[data-theme="hacker"] .hole>.peg.drop::after{box-shadow:0 0 0 2px rgba(0,255,127,.8),0 0 10px rgba(0,255,127,.6)}
+@keyframes landring{0%{opacity:.95;transform:scale(.75)}100%{opacity:0;transform:scale(1.4)}}
+.tp.held .peg{animation:hover3d 1.3s ease-in-out infinite}
+@keyframes hover3d{0%,100%{transform:translateY(-8px) scale(1.08) rotate(-5deg)}50%{transform:translateY(-13px) scale(1.12) rotate(5deg)}}
+.revealpeg{animation-name:pegflip!important}
+@keyframes pegflip{0%{transform:perspective(320px) rotateY(180deg) scale(.4);opacity:0}60%{transform:perspective(320px) rotateY(-24deg) scale(1.18);opacity:1}100%{transform:none;opacity:1}}
+
+/* the welcome logo: a heavy slab that sways under the light; the title is extruded */
+@keyframes float{0%,100%{transform:perspective(700px) rotateX(26deg) rotateY(-10deg) translateY(0)}50%{transform:perspective(700px) rotateX(19deg) rotateY(10deg) translateY(-9px)}}
+.logo3d{animation:float 7s ease-in-out infinite}
+.logo3d.wood{box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 0 0 1px rgba(0,0,0,.85),0 2px 0 #2a2e35,0 4px 0 #1f2228,0 6px 0 #17191e,0 8px 0 #101216,0 10px 0 #0a0b0d,0 12px 0 #000,0 44px 50px -10px rgba(0,0,0,.95)}
+[data-theme="hacker"] .logo3d.wood{box-shadow:inset 0 0 0 1px rgba(0,255,127,.55),0 2px 0 rgba(0,255,127,.4),0 4px 0 rgba(0,255,127,.25),0 6px 0 rgba(0,255,127,.15),0 8px 0 rgba(0,255,127,.08),0 0 44px rgba(0,255,127,.22)}
+.title-glow{filter:drop-shadow(0 1px 0 #5b5b63) drop-shadow(0 1px 0 #3f3f46) drop-shadow(0 1px 0 #27272a) drop-shadow(0 1px 0 #18181b) drop-shadow(0 12px 16px rgba(0,0,0,.95))}
+[data-theme="hacker"] .title-glow{filter:none}
+@keyframes inL{from{opacity:0;transform:perspective(700px) translate3d(-40px,0,-120px) rotateY(58deg)}to{opacity:1;transform:none}}
+@keyframes inR{from{opacity:0;transform:perspective(700px) translate3d(40px,0,-120px) rotateY(-58deg)}to{opacity:1;transform:none}}
+
+/* a glint that runs over the main button now and then */
+.btn-p{position:relative;overflow:hidden}
+.btn-p::after{content:'';position:absolute;top:-10%;bottom:-10%;left:-45%;width:28%;pointer-events:none;background:linear-gradient(100deg,rgba(255,255,255,0),rgba(255,255,255,.6),rgba(255,255,255,0));transform:skewX(-20deg);animation:glint 5s ease-in-out 1.6s infinite}
+.btn-p:disabled::after,.btn-p.off::after{display:none}
+@keyframes glint{0%,72%{transform:skewX(-20deg) translateX(0)}100%{transform:skewX(-20deg) translateX(620%)}}
+[data-theme="hacker"] .btn-p::after{background:linear-gradient(100deg,rgba(255,255,255,0),rgba(220,255,235,.7),rgba(255,255,255,0));animation-timing-function:steps(9,end)}
+[data-theme="hacker"] .t{text-shadow:1px 0 rgba(255,0,85,.55),-1px 0 rgba(0,229,255,.55),0 0 18px rgba(0,255,127,.35)}
+
+/* welcome backdrops: noir rain with the odd lightning flash, hacker a synthwave floor */
+.wrain{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.wrain::before,.srain{content:'';position:absolute;left:-10%;right:-10%;top:-320px;bottom:0;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='160'%3E%3Cg stroke='%23cfd8e6' stroke-opacity='.32' stroke-width='1'%3E%3Cpath d='M12 0l-3 24'/%3E%3Cpath d='M49 42l-3 24'/%3E%3Cpath d='M86 92l-3 24'/%3E%3Cpath d='M111 18l-3 24'/%3E%3Cpath d='M30 112l-3 24'/%3E%3Cpath d='M68 128l-3 24'/%3E%3C/g%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='320'%3E%3Cg stroke='%23e6ecf5' stroke-opacity='.22' stroke-width='1.4'%3E%3Cpath d='M20 10l-5 40'/%3E%3Cpath d='M95 140l-5 40'/%3E%3Cpath d='M150 230l-5 40'/%3E%3C/g%3E%3C/svg%3E");background-size:120px 160px,180px 320px;animation:rainfall .62s linear infinite}
+.wrain::before{opacity:.55}
+.wrain::after{content:'';position:absolute;inset:0;background:radial-gradient(80% 50% at 50% 0%,rgba(214,225,255,.5),rgba(214,225,255,0) 70%);opacity:0;animation:lightning 13s linear 5s infinite}
+@keyframes rainfall{to{transform:translate3d(0,320px,0)}}
+@keyframes lightning{0%,90%,93.6%,100%{opacity:0}90.4%{opacity:.55}91%{opacity:.08}92.4%{opacity:.7}}
+[data-theme="hacker"] .wrain{display:none}
+.grid3d{display:none}
+[data-theme="hacker"] .grid3d{display:block;position:absolute;left:-60%;right:-60%;bottom:-2%;height:38%;z-index:-1;overflow:hidden;pointer-events:none;transform:perspective(260px) rotateX(64deg);transform-origin:50% 100%;-webkit-mask-image:linear-gradient(to top,#000 20%,transparent);mask-image:linear-gradient(to top,#000 20%,transparent)}
+[data-theme="hacker"] .grid3d i{position:absolute;left:0;right:0;top:-44px;bottom:0;background-image:linear-gradient(rgba(0,255,127,.55) 1px,transparent 1px),linear-gradient(90deg,rgba(0,255,127,.45) 1px,transparent 1px);background-size:44px 44px;animation:gridrun 1.1s linear infinite}
+@keyframes gridrun{to{transform:translate3d(0,44px,0)}}
+
+/* ===================== Opening titles ===================== */
+.splash{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;outline:none;background:radial-gradient(70% 50% at 50% 42%,#17191e 0%,#06070a 68%,#000 100%);-webkit-user-select:none;user-select:none}
+.splash::after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 90% at 50% 45%,rgba(0,0,0,0) 55%,rgba(0,0,0,.85) 100%)}
+.sbeam{position:absolute;left:50%;top:-6%;width:200%;height:120%;margin-left:-100%;pointer-events:none;background:conic-gradient(from 180deg at 50% 0%,rgba(255,244,214,0) 0deg,rgba(255,244,214,.17) 6deg,rgba(255,244,214,0) 13deg);transform-origin:50% 0;opacity:0;animation:beamA 2.6s cubic-bezier(.45,0,.25,1) .15s forwards}
+.sbeam.b2{animation-name:beamB;animation-delay:.45s}
+@keyframes beamA{0%{opacity:0;transform:rotate(-58deg)}15%{opacity:1}100%{opacity:.75;transform:rotate(-5deg)}}
+@keyframes beamB{0%{opacity:0;transform:rotate(58deg)}15%{opacity:1}100%{opacity:.75;transform:rotate(5deg)}}
+.sflash{position:absolute;inset:0;pointer-events:none;background:#dfe6ff;opacity:0;animation:sflash 1.2s linear .75s both}
+@keyframes sflash{0%,100%{opacity:0}6%{opacity:.6}14%{opacity:.05}24%{opacity:.75}45%{opacity:0}}
+.stitle{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center}
+.sword{font-size:min(68px,17vw);line-height:.9;white-space:nowrap;filter:drop-shadow(0 1px 0 #5b5b63) drop-shadow(0 1px 0 #3f3f46) drop-shadow(0 1px 0 #27272a) drop-shadow(0 1px 0 #18181b) drop-shadow(0 14px 18px #000)}
+.sword span{display:inline-block;letter-spacing:.06em;background:linear-gradient(180deg,#FFFFFF 0%,#E4E4E7 48%,#6B6B75 100%);-webkit-background-clip:text;background-clip:text;color:transparent;opacity:0;animation:slam .55s cubic-bezier(.2,.9,.3,1.2) calc(1.25s + var(--i) * .06s) both}
+@keyframes slam{0%{opacity:0;transform:scale(3.4) translateY(-12px);filter:blur(9px)}60%{opacity:1;transform:scale(.9);filter:blur(0)}100%{opacity:1;transform:none}}
+.stag{font:400 16px 'Special Elite','Courier New',monospace;letter-spacing:.08em;color:#FACC15;text-shadow:0 0 18px rgba(var(--goldrgb),.35)}
+.stag span{display:inline-block;white-space:nowrap;clip-path:inset(0 100% 0 0);animation:typeclip 1s steps(29,end) 1.95s forwards}
+@keyframes typeclip{to{clip-path:inset(0 0 0 0)}}
+.spegs{display:flex;gap:12px;padding:12px 16px;border-radius:20px;background:linear-gradient(180deg,#1d2026,#111317);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 0 0 1px rgba(0,0,0,.85),0 2px 0 #23262c,0 4px 0 #16181c,0 6px 0 #000,0 24px 30px -8px rgba(0,0,0,.9);transform:perspective(600px) rotateX(24deg);opacity:0;animation:fade .4s ease 1.95s forwards}
+.spegs .hole{width:44px;height:44px}
+.spegs .peg{width:36px;height:36px;opacity:0;animation:drop .5s cubic-bezier(.3,.7,.4,1.3) both}
+.senter{position:absolute;left:0;right:0;bottom:calc(56px + env(safe-area-inset-bottom));z-index:2;text-align:center;font:400 15px 'Special Elite','Courier New',monospace;letter-spacing:.32em;text-transform:uppercase;color:#E4E4E7;opacity:0;animation:fade .5s ease 2.9s forwards,pulse 1.6s ease-in-out 3.4s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.splash.out{pointer-events:none;animation:irisout .85s cubic-bezier(.7,0,.3,1) forwards}
+@keyframes irisout{from{clip-path:circle(140% at 50% 45%)}to{clip-path:circle(0% at 50% 45%)}}
+/* hacker opening */
+[data-theme="hacker"] .splash{background:radial-gradient(80% 50% at 50% 40%,#03140b 0%,#000 70%)}
+[data-theme="hacker"] .splash::after{background:repeating-linear-gradient(0deg,rgba(0,0,0,.3) 0 1px,rgba(0,0,0,0) 1px 3px),radial-gradient(120% 90% at 50% 45%,rgba(0,0,0,0) 55%,rgba(0,0,0,.9) 100%)}
+.mrain{position:absolute;inset:0;pointer-events:none;-webkit-mask-image:linear-gradient(to bottom,transparent,#000 30%,#000 70%,transparent);mask-image:linear-gradient(to bottom,transparent,#000 30%,#000 70%,transparent)}
+.mcol{position:absolute;top:0;font:400 17px/1.05 'VT323',monospace;color:#00FF7F;text-shadow:0 0 8px rgba(0,255,127,.7);transform:translateY(-100%);animation:mfall linear infinite}
+@keyframes mfall{from{transform:translateY(-100%)}to{transform:translateY(100vh)}}
+.sboot{position:absolute;left:20px;right:20px;top:calc(40px + env(safe-area-inset-top));z-index:2;display:flex;flex-direction:column;gap:6px;font:400 14px 'Share Tech Mono',monospace;color:#5FD592;text-align:left}
+.sbl{white-space:nowrap;overflow:hidden;width:0;animation:typeline .38s steps(34,end) both}
+.sbl em{font-style:normal;color:#E9FFF2;text-shadow:0 0 10px #00FF7F}
+.sbl .bar{display:inline-block;vertical-align:-1px;height:11px;width:0;background:#00FF7F;box-shadow:0 0 8px #00FF7F;animation:barfill .5s steps(10,end) .95s forwards}
+@keyframes barfill{to{width:84px}}
+[data-theme="hacker"] .splash .sword{filter:none;font-size:min(64px,15.5vw);font-family:'VT323','Share Tech Mono',monospace!important}
+[data-theme="hacker"] .sword span{background:none;-webkit-background-clip:border-box;background-clip:border-box;color:#00FF7F;letter-spacing:.02em;text-shadow:2px 0 rgba(255,0,85,.8),-2px 0 rgba(0,229,255,.8),0 0 24px rgba(0,255,127,.65);animation:glitchin .3s steps(3,end) calc(1.7s + var(--i) * .05s) both}
+@keyframes glitchin{0%{opacity:0;transform:translateX(-8px)}50%{opacity:1;transform:translateX(5px)}100%{opacity:1;transform:none}}
+[data-theme="hacker"] .stitle{animation:glitch 3.4s steps(1) 2.6s infinite}
+[data-theme="hacker"] .stag{font:400 20px 'VT323',monospace;color:#00FF7F;text-shadow:0 0 12px rgba(0,255,127,.6);letter-spacing:.04em}
+[data-theme="hacker"] .stag span{animation-duration:.6s;animation-delay:2.4s}
+[data-theme="hacker"] .spegs{background:#020705;box-shadow:inset 0 0 0 1px rgba(0,255,127,.5),0 2px 0 rgba(0,255,127,.35),0 4px 0 rgba(0,255,127,.2),0 6px 0 rgba(0,255,127,.1),0 0 40px rgba(0,255,127,.2);animation-delay:2.05s}
+[data-theme="hacker"] .senter{font:400 22px 'VT323',monospace;letter-spacing:.14em;color:#00FF7F;text-shadow:0 0 10px rgba(0,255,127,.7);animation:fade .2s steps(2) 3s forwards,blink 1s step-end 3.3s infinite}
+[data-theme="hacker"] .splash.out{animation:glitchout .55s steps(6,end) forwards}
+@keyframes glitchout{0%{clip-path:inset(0 0 0 0);transform:none;opacity:1}20%{clip-path:inset(10% 0 50% 0);transform:translateX(-12px);filter:hue-rotate(60deg)}40%{clip-path:inset(55% 0 12% 0);transform:translateX(14px)}60%{clip-path:inset(30% 0 40% 0);transform:translateX(-6px);opacity:.8}80%{clip-path:inset(48% 0 48% 0);transform:scaleY(.2);opacity:.6}100%{clip-path:inset(50% 0 50% 0);opacity:0}}
 </style>
 </head>
 <body>

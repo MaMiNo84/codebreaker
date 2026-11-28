@@ -7,7 +7,7 @@
   var ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   var PREFIX = 'codebreaker-v3-';
   var MAX_PLAYERS = 6;
-  var LS = { host: 'codebreaker.host.v3', guest: 'codebreaker.guest.v3', profile: 'codebreaker.profile.v1', tips: 'codebreaker.tips.v2', style: 'codebreaker.style.v1', sound: 'codebreaker.sound.v1' };
+  var LS = { host: 'codebreaker.host.v3', guest: 'codebreaker.guest.v3', profile: 'codebreaker.profile.v1', tips: 'codebreaker.tips.v2', style: 'codebreaker.style.v1', sound: 'codebreaker.sound.v1', music: 'codebreaker.music.v1' };
   var app = document.getElementById('app');
 
   var store = {
@@ -350,34 +350,84 @@
 
   // ---------- sound: everything is synthesised with Web Audio, no files ----------
   var SFX = (function () {
-    var ctx = null, master = null, last = {};
+    var ctx = null, master = null, fxBus = null, mBus = null, rev = null, dly = null, revSend = null, dlySend = null, fxRev = null, fxDly = null, noiseBuf = null, last = {}, roomFor = '';
     function on() { return store.get(LS.sound) !== false; }
+    function musicOn() { return store.get(LS.music) !== false; }
     function hacker() { return document.documentElement.getAttribute('data-theme') === 'hacker'; }
+    function build() {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return false;
+      ctx = new AC();
+      // a brick-wall limiter: transparent below -2 dB, so stacked sounds never clip a phone speaker
+      var comp = ctx.createDynamicsCompressor(); comp.threshold.value = -2; comp.knee.value = 0; comp.ratio.value = 20; comp.attack.value = 0.001; comp.release.value = 0.1; comp.connect(ctx.destination);
+      master = ctx.createGain(); master.gain.value = 1.8; master.connect(comp);
+      fxBus = ctx.createGain(); fxBus.gain.value = 0.35; fxBus.connect(master);
+      mBus = ctx.createGain(); mBus.gain.value = 0.0001; mBus.connect(master);
+      // noir plays in a smoky room, hacker through a dotted-eighth echo
+      rev = ctx.createConvolver();
+      var len = Math.floor(ctx.sampleRate * 2.2), ir = ctx.createBuffer(2, len, ctx.sampleRate);
+      for (var c = 0; c < 2; c++) { var d = ir.getChannelData(c); for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
+      rev.buffer = ir; rev.connect(master);
+      dly = ctx.createDelay(1);
+      var fb = ctx.createGain(), dlf = ctx.createBiquadFilter(); dlf.type = 'lowpass'; dlf.frequency.value = 2600; fb.gain.value = 0.36;
+      dly.connect(dlf); dlf.connect(fb); fb.connect(dly); dlf.connect(master);
+      revSend = ctx.createGain(); dlySend = ctx.createGain(); fxRev = ctx.createGain(); fxDly = ctx.createGain();
+      [revSend, dlySend, fxRev, fxDly].forEach(function (g) { g.gain.value = 0; });
+      mBus.connect(revSend); revSend.connect(rev); mBus.connect(dlySend); dlySend.connect(dly);
+      fxBus.connect(fxRev); fxRev.connect(rev); fxBus.connect(fxDly); fxDly.connect(dly);
+      var n = ctx.sampleRate * 2; noiseBuf = ctx.createBuffer(1, n, ctx.sampleRate);
+      var nd = noiseBuf.getChannelData(0); for (var j = 0; j < n; j++) nd[j] = Math.random() * 2 - 1;
+      return true;
+    }
+    function room() {
+      var th = hacker() ? 'h' : 'n';
+      if (!ctx || th === roomFor) return;
+      roomFor = th;
+      var h = th === 'h', t = ctx.currentTime;
+      revSend.gain.setTargetAtTime(h ? 0.04 : 0.5, t, 0.2); dlySend.gain.setTargetAtTime(h ? 0.26 : 0, t, 0.2);
+      fxRev.gain.setTargetAtTime(h ? 0 : 0.22, t, 0.2); fxDly.gain.setTargetAtTime(h ? 0.12 : 0, t, 0.2);
+      dly.delayTime.setValueAtTime(h ? (60 / 112) * 0.75 : 0.3, t);
+    }
     function unlock() {
-      if (!on()) return;
+      if (!on() && !musicOn()) return;
       try {
-        if (!ctx) {
-          var AC = window.AudioContext || window.webkitAudioContext;
-          if (!AC) return;
-          ctx = new AC(); master = ctx.createGain(); master.gain.value = 0.35; master.connect(ctx.destination);
-        }
-        if (ctx.state === 'suspended') ctx.resume();
+        if (!ctx && !build()) return;
+        if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume();
+        room();
+        if (musicOn()) start();
       } catch (e) {}
     }
     function ready() { return on() && ctx && ctx.state === 'running'; }
     function tone(type, f0, f1, dur, vol, delay) {
       var t = ctx.currentTime + (delay || 0), o = ctx.createOscillator(), g = ctx.createGain();
+      if (type === 'square') vol *= 3.6; // hacker blips are square waves: lift them to sit with noir's level
       o.type = type; o.frequency.setValueAtTime(f0, t);
       if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
       g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.03);
+      o.connect(g); g.connect(fxBus); o.start(t); o.stop(t + dur + 0.03);
     }
     function noise(dur, vol, delay, ftype, freq, q) {
       var t = ctx.currentTime + (delay || 0), n = Math.max(1, Math.floor(ctx.sampleRate * dur)), buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
       for (var i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
       var src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
       src.buffer = buf; f.type = ftype || 'bandpass'; f.frequency.value = freq || 2000; f.Q.value = q || 1; g.gain.value = vol;
-      src.connect(f); f.connect(g); g.connect(master); src.start(t);
+      src.connect(f); f.connect(g); g.connect(fxBus); src.start(t);
+    }
+    // a filtered noise swell that glides from one pitch to another: whooshes and risers
+    function sweep(dur, vol, f0, f1, delay, q) {
+      var t = ctx.currentTime + (delay || 0), src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      src.buffer = noiseBuf; src.loop = true; f.type = 'bandpass'; f.Q.value = q || 1.2;
+      f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + dur * 0.5); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      src.connect(f); f.connect(g); g.connect(fxBus); src.start(t); src.stop(t + dur + 0.05);
+    }
+    // a detuned chord through a closing filter: brass stabs and synth hits
+    function stab(freqs, dur, vol, c0, c1, delay, type) {
+      var t = ctx.currentTime + (delay || 0), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      f.type = 'lowpass'; f.Q.value = 1.5; f.frequency.setValueAtTime(c0, t); f.frequency.exponentialRampToValueAtTime(c1, t + dur);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      f.connect(g); g.connect(fxBus);
+      freqs.forEach(function (fr) { [-7, 7].forEach(function (dt) { var o = ctx.createOscillator(); o.type = type || 'sawtooth'; o.frequency.value = fr; o.detune.value = dt; o.connect(f); o.start(t); o.stop(t + dur + 0.05); }); });
     }
     var lib = {
       peg: function () { if (hacker()) tone('square', 1250, 950, 0.05, 0.06); else { noise(0.03, 0.5, 0, 'bandpass', 2600, 2); tone('sine', 190, 90, 0.08, 0.22); } },
@@ -386,21 +436,122 @@
       go: function () { if (hacker()) { tone('square', 660, null, 0.08, 0.06); tone('square', 1320, null, 0.22, 0.06, 0.09); } else { tone('sine', 98, 49, 0.4, 0.4); noise(0.12, 0.5, 0, 'lowpass', 500, 1); } },
       lock: function () { if (hacker()) { tone('square', 440, null, 0.06, 0.06); tone('square', 660, null, 0.06, 0.06, 0.07); tone('square', 990, null, 0.1, 0.06, 0.14); } else { tone('sine', 90, 45, 0.25, 0.45); noise(0.08, 0.6, 0, 'lowpass', 600, 1); noise(0.03, 0.45, 0.12, 'bandpass', 3000, 3); } },
       shield: function () { if (hacker()) { for (var i = 0; i < 10; i++) tone('square', 300 + Math.random() * 1600, null, 0.03, 0.045, i * 0.045); } else { noise(0.55, 0.35, 0, 'bandpass', 700, 0.7); tone('sine', 72, 40, 0.3, 0.42, 0.5); noise(0.04, 0.55, 0.5, 'bandpass', 2600, 3); } },
-      cracked: function () { if (hacker()) { [523, 659, 784, 1047, 1319].forEach(function (f, i) { tone('square', f, null, 0.12, 0.06, i * 0.09); }); } else { for (var i = 0; i < 4; i++) { tone('triangle', 640, 960, 0.38, 0.12, i * 0.42); tone('triangle', 960, 640, 0.38, 0.12, i * 0.42 + 0.2); } } },
+      cracked: function () { if (hacker()) { [523, 659, 784, 1047, 1319].forEach(function (f, i) { tone('square', f, null, 0.12, 0.06, i * 0.09); }); } else { for (var i = 0; i < 4; i++) { tone('triangle', 640, 960, 0.38, 0.3, i * 0.42); tone('triangle', 960, 640, 0.38, 0.3, i * 0.42 + 0.2); } } },
       denied: function () { if (hacker()) { tone('square', 220, null, 0.2, 0.08); tone('square', 156, null, 0.4, 0.08, 0.22); } else { tone('sine', 110, 70, 0.7, 0.35); noise(0.35, 0.25, 0, 'lowpass', 280, 1); } },
       stamp: function () { tone('sine', 130, 50, 0.2, 0.5); noise(0.07, 0.6, 0, 'lowpass', 900, 1); },
       flash: function () { if (hacker()) { for (var i = 0; i < 6; i++) tone('square', 2000 + Math.random() * 1500, null, 0.02, 0.03, i * 0.025); } else { noise(0.05, 0.4, 0, 'highpass', 3000, 0.7); noise(0.18, 0.18, 0.06, 'bandpass', 1800, 0.8); } },
-      alert: function () { if (hacker()) { tone('square', 300, null, 0.1, 0.06); tone('square', 300, null, 0.1, 0.06, 0.15); } else tone('triangle', 440, 300, 0.35, 0.15); }
+      alert: function () { if (hacker()) { tone('square', 300, null, 0.1, 0.06); tone('square', 300, null, 0.1, 0.06, 0.15); } else tone('triangle', 440, 300, 0.35, 0.15); },
+      tap: function () { if (hacker()) tone('square', 2400, null, 0.022, 0.025); else { noise(0.016, 0.22, 0, 'bandpass', 1700, 3); tone('sine', 380, 240, 0.045, 0.06); } },
+      pick: function () { if (hacker()) tone('square', 900, 1600, 0.05, 0.04); else { noise(0.02, 0.35, 0, 'bandpass', 3300, 4); tone('sine', 520, 820, 0.06, 0.08); } },
+      lift: function () { if (hacker()) tone('square', 1300, 520, 0.07, 0.04); else { tone('sine', 300, 560, 0.08, 0.1); noise(0.02, 0.28, 0, 'bandpass', 2400, 3); } },
+      whoosh: function () { if (hacker()) { sweep(0.32, 0.4, 5000, 500, 0, 2); tone('square', 1400, 220, 0.25, 0.025); } else sweep(0.5, 0.55, 260, 2600, 0, 1.1); },
+      shuffle: function () { for (var i = 0; i < 6; i++) { if (hacker()) tone('square', 700 + Math.random() * 1400, null, 0.025, 0.035, i * 0.05); else noise(0.025, 0.4, i * 0.06, 'bandpass', 1800 + Math.random() * 1600, 3); } },
+      turn: function () { if (hacker()) { tone('square', 880, null, 0.07, 0.05); tone('square', 1760, null, 0.14, 0.05, 0.08); } else { tone('sine', 587, null, 0.9, 0.13); tone('sine', 880, null, 1.1, 0.11, 0.13); tone('sine', 2348, null, 0.3, 0.02, 0.13); } },
+      hint: function () { if (hacker()) { for (var i = 0; i < 8; i++) tone('square', 600 + Math.random() * 1800, null, 0.03, 0.03, i * 0.04); tone('square', 1568, null, 0.18, 0.05, 0.36); } else [1319, 1047, 880, 698].forEach(function (f, i) { tone('sine', f, null, 0.8, 0.08, i * 0.13); }); },
+      join: function () { if (hacker()) { tone('square', 523, null, 0.06, 0.05); tone('square', 784, null, 0.06, 0.05, 0.08); tone('square', 1047, null, 0.12, 0.05, 0.16); } else { for (var i = 0; i < 2; i++) { noise(0.06, 0.7, i * 0.16, 'lowpass', 420, 1); tone('sine', 150, 90, 0.1, 0.35, i * 0.16); } } },
+      sting: function () {
+        if (hacker()) { sweep(0.9, 0.35, 300, 7000, 0, 3); tone('sawtooth', 70, 1800, 0.85, 0.05); tone('sine', 150, 38, 0.9, 0.6, 0.9); stab([220, 330, 440], 1.4, 0.07, 3200, 300, 0.9, 'square'); for (var i = 0; i < 8; i++) tone('square', 1500 + Math.random() * 2500, null, 0.02, 0.03, 0.9 + i * 0.03); }
+        else { sweep(1.1, 0.25, 6000, 9000, 0, 0.5); tone('sine', 82, 36, 1.4, 0.6, 0.95); noise(0.5, 0.5, 0.95, 'lowpass', 300, 1); stab([146.8, 220, 311.1, 349.2], 1.9, 0.09, 2600, 380, 0.95); noise(1.6, 0.18, 1, 'highpass', 6500, 0.7); }
+      },
+      fanfare: function () {
+        if (hacker()) [523, 659, 784, 1047, 784, 1047, 1319, 1568].forEach(function (f, i) { tone('square', f, null, 0.14, 0.05, i * 0.1); });
+        else { stab([293.7, 370, 440, 554.4], 0.5, 0.08, 3000, 900, 0); stab([293.7, 370, 440, 659.3], 2.2, 0.09, 3400, 500, 0.55); tone('sine', 73.4, null, 1.6, 0.4, 0.55); }
+      }
     };
     function play(name, delay) {
       if (!lib[name]) return;
       if (delay) { setTimeout(function () { if (ready()) lib[name](); }, delay * 1000); return; }
-      if (!ready()) return;
+      if (!on() || !ctx) return;
+      if (ctx.state !== 'running') {
+        // a context created in this very tap can still be starting up: play once it runs
+        if (ctx.state !== 'closed' && document.visibilityState === 'visible') ctx.resume().then(function () { if (ready()) { room(); lib[name](); } }, function () {});
+        return;
+      }
+      room();
       var now = Date.now();
       if (last[name] && now - last[name] < 60) return;
       last[name] = now; lib[name]();
     }
-    return { unlock: unlock, play: play, on: on, set: function (v) { store.set(LS.sound, !!v); if (v) unlock(); } };
+
+    // ---------- music: two small bands that play for as long as the game is open, written as step patterns ----------
+    var M = { timer: null, theme: '', step: 0, next: 0, scene: 'menu', duckUntil: 0 };
+    function mid(n) { return 440 * Math.pow(2, (n - 69) / 12); }
+    function mv(t, o) {
+      var osc = ctx.createOscillator(), g = ctx.createGain(), node = osc;
+      osc.type = o.type || 'sine'; osc.frequency.setValueAtTime(o.f, t);
+      if (o.f1) osc.frequency.exponentialRampToValueAtTime(o.f1, t + (o.glide || o.dur));
+      if (o.det) osc.detune.value = o.det;
+      if (o.cut) { var f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = o.q || 0.8; f.frequency.setValueAtTime(o.cut, t); if (o.cut1) f.frequency.exponentialRampToValueAtTime(o.cut1, t + o.dur); osc.connect(f); node = f; }
+      node.connect(g); g.connect(mBus);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(o.vol, t + (o.a || 0.006)); g.gain.exponentialRampToValueAtTime(0.0001, t + o.dur);
+      osc.start(t); osc.stop(t + o.dur + 0.05);
+    }
+    function mn(t, o) {
+      var src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      src.buffer = noiseBuf; f.type = o.ft || 'highpass'; f.frequency.value = o.f || 6000; f.Q.value = o.q || 0.7;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(o.vol, t + (o.a || 0.002)); g.gain.exponentialRampToValueAtTime(0.0001, t + o.dur);
+      src.connect(f); f.connect(g); g.connect(mBus); src.start(t, Math.random() * 0.4); src.stop(t + o.dur + 0.05);
+    }
+    // Noir: a slow minor-key jazz trio after midnight. Walking bass, brushes, ride, piano comping, vibes on every second chorus.
+    var NOIR = {
+      bass: [[38, 41, 45, 48], [50, 48, 45, 47], [34, 38, 41, 44], [33, 37, 40, 42], [43, 46, 50, 53], [55, 53, 50, 41], [40, 43, 46, 50], [45, 49, 46, 39]],
+      chords: [[53, 57, 60, 64], [53, 57, 60, 64], [50, 53, 57, 60], [55, 58, 61, 64], [53, 57, 58, 62], [53, 57, 58, 62], [50, 55, 58, 62], [55, 58, 61, 64]],
+      lead: [69, 0, 0, 65, 0, 0, 64, 0, 62, 0, 0, 0, 0, 0, 0, 0, 0, 0, 65, 0, 69, 0, 72, 0, 73, 0, 0, 0, 70, 0, 0, 0, 67, 0, 0, 70, 0, 0, 74, 0, 72, 0, 0, 0, 0, 0, 70, 69, 67, 0, 0, 0, 64, 0, 0, 0, 61, 0, 0, 64, 0, 0, 67, 0]
+    };
+    function noirStep(s, t, spb) {
+      var bar = Math.floor(s / 8) % 8, e = s % 8, chorus = Math.floor(s / 64), beat = spb * 2, tt = t + (e % 2 ? spb * 0.34 : 0);
+      if (e % 2 === 0) {
+        var n = NOIR.bass[bar][e / 2] + 12;
+        mv(t, { type: 'triangle', f: mid(n), dur: beat * 0.95, vol: 0.3, a: 0.008 });
+        mv(t, { type: 'sawtooth', f: mid(n), dur: beat * 0.55, vol: 0.06, cut: 1500, cut1: 280 });
+        mn(t, { ft: 'bandpass', f: 4200, q: 0.5, dur: beat * 0.9, vol: 0.016, a: beat * 0.45 });
+      }
+      if (e === 7 && bar % 2 === 1) mv(tt, { type: 'triangle', f: mid(NOIR.bass[(bar + 1) % 8][0] + 13), dur: spb * 0.5, vol: 0.1 });
+      if (e !== 1 && e !== 5) mn(e % 2 ? tt : t, { f: 7200, dur: e % 2 ? 0.12 : 0.34, vol: e % 2 ? 0.03 : 0.055 });
+      if (e === 2 || e === 6) mn(t, { ft: 'bandpass', f: 2500, q: 0.6, dur: 0.24, vol: 0.085 });
+      if (e === 0 || e === 3) NOIR.chords[bar].forEach(function (c, i) { mv(e === 3 ? tt : t, { type: i % 2 ? 'triangle' : 'sine', f: mid(c), dur: e === 0 ? beat * 1.4 : beat * 0.9, vol: 0.04, a: 0.012 }); });
+      var ln = NOIR.lead[s % 64];
+      if (ln && chorus % 2 === 1) { mv(tt, { f: mid(ln), dur: 1.7, vol: 0.085, a: 0.004 }); mv(tt, { f: mid(ln) * 4.02, dur: 0.3, vol: 0.01 }); }
+    }
+    // Hacker: dark synthwave. Four on the floor, rolling bass, a pad, and an arpeggio that comes and goes.
+    var HACK = { roots: [45, 41, 36, 43], chords: [[69, 72, 76], [65, 69, 72], [64, 67, 72], [62, 67, 71]] };
+    function hackStep(s, t, spb) {
+      var bar = Math.floor(s / 16) % 4, e = s % 16, chorus = Math.floor(s / 64), root = HACK.roots[bar];
+      if (e % 4 === 0) { mv(t, { f: 165, f1: 42, glide: 0.16, dur: 0.3, vol: 0.55 }); mn(t, { f: 3200, dur: 0.012, vol: 0.05 }); }
+      if (e % 4 === 2) mn(t, { f: 8200, dur: 0.09, vol: 0.065 });
+      else if (e % 2 === 1) mn(t, { f: 9800, dur: 0.03, vol: 0.022 });
+      if ((e === 4 || e === 12) && chorus > 0) { mn(t, { ft: 'bandpass', f: 1300, q: 0.8, dur: 0.16, vol: 0.11 }); mn(t + 0.012, { ft: 'bandpass', f: 1700, q: 0.8, dur: 0.1, vol: 0.07 }); }
+      if (e % 4 !== 0) { var c = 500 + 1500 * (0.5 + 0.5 * Math.sin(s / 64 * Math.PI * 2)); mv(t, { type: 'sawtooth', f: mid(root + (e % 4 === 2 ? 12 : 0)), dur: spb * 0.9, vol: 0.11, cut: c * 1.8, cut1: c * 0.4, q: 5 }); }
+      if (e === 0) HACK.chords[bar].forEach(function (n) { [-9, 9].forEach(function (d) { mv(t, { type: 'sawtooth', f: mid(n - 12), det: d, dur: spb * 16, vol: 0.014, a: spb * 6, cut: 1200 }); }); });
+      if (chorus % 4 !== 0) { var ch = HACK.chords[bar], idx = [0, 1, 2, 1, 0, 1, 2, 3][e % 8]; mv(t, { type: 'square', f: mid(idx === 3 ? ch[0] + 12 : ch[idx]), dur: spb * 0.8, vol: 0.032, cut: 2600 + 1600 * Math.sin(s / 32), cut1: 700 }); }
+    }
+    function tickMusic() {
+      if (!ctx || ctx.state !== 'running' || !musicOn()) return;
+      var th = hacker() ? 'hacker' : 'noir';
+      if (th !== M.theme) { M.theme = th; M.step = 0; M.next = ctx.currentTime + 0.12; room(); level(0.7); }
+      var spb = th === 'hacker' ? 60 / 112 / 4 : 60 / 76 / 2;
+      if (M.next < ctx.currentTime - 0.25) M.next = ctx.currentTime + 0.05;
+      while (M.next < ctx.currentTime + 0.3) { (th === 'hacker' ? hackStep : noirStep)(M.step, M.next, spb); M.step++; M.next += spb; }
+    }
+    function target() {
+      if (!musicOn()) return 0.0001;
+      var base = M.theme === 'hacker' ? 0.26 : 0.32, k = M.scene === 'game' ? 0.55 : (M.scene === 'quiet' ? 0.12 : 1);
+      return base * k * (Date.now() < M.duckUntil ? 0.15 : 1);
+    }
+    function level(tc) { if (!mBus) return; var t = ctx.currentTime; mBus.gain.cancelScheduledValues(t); mBus.gain.setValueAtTime(Math.max(0.0001, mBus.gain.value), t); mBus.gain.setTargetAtTime(target(), t, tc || 0.5); }
+    function start() { if (M.timer || !ctx) return; M.theme = ''; M.timer = setInterval(tickMusic, 90); tickMusic(); }
+    function stop() { if (M.timer) { clearInterval(M.timer); M.timer = null; } level(0.2); }
+    function duck(sec) { M.duckUntil = Date.now() + sec * 1000; level(0.06); setTimeout(function () { level(0.9); }, sec * 1000 + 40); }
+    function scene(s) { if (s === M.scene) return; M.scene = s; level(0.8); }
+    document.addEventListener('visibilitychange', function () {
+      if (!ctx) return;
+      try { if (document.visibilityState === 'hidden') ctx.suspend(); else if (on() || musicOn()) ctx.resume(); } catch (e) {}
+    });
+    return {
+      unlock: unlock, play: play, on: on, musicOn: musicOn, duck: duck, scene: scene,
+      set: function (v) { store.set(LS.sound, !!v); if (v) unlock(); },
+      setMusic: function (v) { store.set(LS.music, !!v); if (v) unlock(); else stop(); }
+    };
   })();
 
   // ---------- local (per phone) state ----------
@@ -414,10 +565,13 @@
   function buzz() { try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) {} }
   function onState() {
     var ns = (L.G && L.G.notices) || [], max = ns.reduce(function (m, n) { return Math.max(m, n.id); }, 0);
-    if (L.lastNotice === null) { L.lastNotice = max; return; }
+    if (L.lastNotice === null) { L.lastNotice = max; L.nPlayers = L.G ? L.G.order.length : 0; return; }
     var fresh = ns.filter(function (n) { return n.id > L.lastNotice; });
     L.lastNotice = Math.max(L.lastNotice, max);
     if (fresh.length) { toast(fresh[fresh.length - 1].text, 5000); SFX.play('alert'); }
+    var np = L.G ? L.G.order.length : 0;
+    if (L.nPlayers && np > L.nPlayers && L.G.phase === 'lobby') SFX.play('join');
+    L.nPlayers = np;
   }
 
   // ---------- host networking ----------
@@ -836,6 +990,12 @@
     return 'Nothing new to explain yet: your key pegs already say it all. No points taken.';
   }
 
+  // Effects and music switch on and off on their own: each lit button is on.
+  function audioRow(lw) {
+    var b = function (a, label, on) { return '<button class="seg' + (on ? ' on' : '') + '" data-a="' + a + '" data-v="' + (on ? 'off' : 'on') + '" aria-pressed="' + on + '">' + label + '</button>'; };
+    return '<div style="display:flex;align-items:center;gap:10px"><span class="lab" style="flex:none' + (lw ? ';width:' + lw + 'px' : '') + '">AUDIO</span><div class="segs">' + b('sound', 'Effects', SFX.on()) + b('music', 'Music', SFX.musicOn()) + '</div></div>';
+  }
+
   // ---------- screens ----------
   function scrWelcome() {
     var savedHost = store.get(LS.host), savedGuest = store.get(LS.guest);
@@ -844,7 +1004,7 @@
     if (fresh(savedHost)) resume += '<button class="btn btn-g" data-a="resume">Resume game ' + esc(savedHost.code) + '</button>';
     if (fresh(savedGuest)) resume += '<button class="btn btn-g" data-a="rejoin">Rejoin game ' + esc(savedGuest.code) + '</button>';
     var logo = ['ruby', 'amber', 'jade', 'cobalt'].map(function (c, i) { return '<div class="hole" style="width:54px;height:54px"><div class="peg ' + c + ' drop" style="width:44px;height:44px;animation-delay:' + (0.15 + i * 0.2) + 's"></div></div>'; }).join('');
-    return '<div class="scr" data-k="welcome">' +
+    return '<div class="scr" data-k="welcome"><div class="wrain" aria-hidden="true"></div><div class="grid3d" aria-hidden="true"><i></i></div>' +
       '<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding-top:16px">' +
       '<div class="wood logo3d" style="border-radius:26px;padding:20px 22px;display:flex;gap:14px" aria-hidden="true">' + logo + '</div>' +
       '<div style="text-align:center;animation:rise .6s ease 1s both"><h1 class="disp title-glow" style="margin:0;font-size:76px;line-height:.9">CODEBREAKER</h1>' +
@@ -856,7 +1016,7 @@
       '<div style="display:flex;flex-direction:column;gap:12px;animation:rise .6s ease 1.5s both">' + resume +
       '<button class="btn btn-p" data-a="host">Host a game</button><button class="btn btn-g" data-a="gojoin">Join a game</button>' +
       '<div style="display:flex;align-items:center;gap:10px"><span class="lab" style="flex:none;width:52px">STYLE</span><div class="segs">' + ['noir', 'hacker'].map(function (v) { var on = localStyle() === v; return '<button class="seg' + (on ? ' on' : '') + '" data-a="localStyle" data-v="' + v + '" aria-pressed="' + on + '">' + (v === 'noir' ? 'Noir' : 'Hacker') + '</button>'; }).join('') + '</div></div>' +
-      '<div style="display:flex;align-items:center;gap:10px"><span class="lab" style="flex:none;width:52px">SOUND</span><div class="segs">' + [['on', 'On'], ['off', 'Off']].map(function (v) { var on = (v[0] === 'on') === SFX.on(); return '<button class="seg' + (on ? ' on' : '') + '" data-a="sound" data-v="' + v[0] + '" aria-pressed="' + on + '">' + v[1] + '</button>'; }).join('') + '</div></div>' +
+      audioRow(52) +
       '<button class="linkbtn" data-a="rules">How to play</button></div></div>';
   }
   function scrJoin() {
@@ -930,9 +1090,9 @@
     var line = function (label, sub, ctrl) { return '<div style="display:flex;flex-direction:column;gap:8px"><div><div style="font-size:14px;color:#E4E4E7">' + label + '</div>' + (sub ? '<div style="font-size:12px;color:var(--dim);margin-top:2px;line-height:1.4">' + sub + '</div>' : '') + '</div>' + ctrl + '</div>'; };
     var players = G.order.map(function (p) {
       var first = G.firstMaker === p, x = P(p);
-      var right = (first ? '<span class="chip brass" style="font-size:10px">MAKES FIRST</span>' : '') +
+      var right = (first ? '<span class="chip steel" style="font-size:10px">MAKES FIRST</span>' : '') +
         (p === 'host' ? '' : (!x.connected ? (host ? '<button class="btn btn-g sm" style="width:auto;padding:0 10px" data-a="kick" data-p="' + p + '">Remove</button>' : '<span style="font-size:12px;color:#FCD34D">offline</span>') : (G.agreed[p] ? I.check : '<span style="color:var(--mut)">' + dots + '</span>')));
-      return '<div class="card" style="padding:4px 12px 4px 4px' + (first ? ';box-shadow:inset 0 0 0 2px var(--gold)' : '') + '"><button style="flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:44px;padding-left:8px;text-align:left"' + (host ? ' data-a="firstMaker" data-p="' + p + '"' : ' tabindex="-1"') + ' aria-pressed="' + first + '" aria-label="' + (x.name ? nm(p) : 'Player') + ' makes the code first"><div class="peg ' + x.token + '" style="width:28px;height:28px"></div><div style="flex:1;min-width:0;font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + who(p) + '</div></button>' + right + '</div>';
+      return '<div class="card" style="padding:4px 12px 4px 4px' + (first ? ';box-shadow:inset 0 0 0 2px var(--sel)' : '') + '"><button style="flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:44px;padding-left:8px;text-align:left"' + (host ? ' data-a="firstMaker" data-p="' + p + '"' : ' tabindex="-1"') + ' aria-pressed="' + first + '" aria-label="' + (x.name ? nm(p) : 'Player') + ' makes the code first"><div class="peg ' + x.token + '" style="width:28px;height:28px"></div><div style="flex:1;min-width:0;font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + who(p) + '</div></button>' + right + '</div>';
     }).join('');
     var bottom;
     if (host) {
@@ -1275,7 +1435,7 @@
         '<li>With “Score check: every guess”, a wrong score is refused and costs the Codemaker points. Everyone sees it was corrected.</li>' +
         '<li>The Codemaker role passes to the next player every round. Most points after the last round wins.</li></ol>' +
         '<p style="font-size:14px;line-height:1.5;color:var(--mut);margin:0 0 16px">To play: one phone taps <b>Host a game</b> and sends the link (or shows the QR code). The others open that link. Keep screens on while you play.</p>' +
-        '<div style="display:flex;align-items:center;gap:10px;margin:0 0 14px"><span class="lab" style="flex:none">SOUND</span><div class="segs">' + [['on', 'On'], ['off', 'Off']].map(function (v) { var on = (v[0] === 'on') === SFX.on(); return '<button class="seg' + (on ? ' on' : '') + '" data-a="sound" data-v="' + v[0] + '" aria-pressed="' + on + '">' + v[1] + '</button>'; }).join('') + '</div></div>' +
+        '<div style="margin:0 0 14px">' + audioRow(52) + '</div>' +
         '<button class="btn btn-p" data-a="closeSheet">Got it</button><button class="linkbtn" style="width:100%;margin-top:6px" data-a="tipsOn">Show first-time tips again</button></div></div>';
     }
     if (L.sheet === 'invite') {
@@ -1394,24 +1554,31 @@
   }
   window.addEventListener('resize', function () { render(); });
   function kind(k) { return (/^[a-z]+/.exec(k) || [''])[0]; }
+  var SCENES = { intro: 'quiet', reveal: 'quiet', makerset: 'game', bwait: 'game', bguess: 'game', tteam: 'game', bscore: 'game', bdone: 'game', mwatch: 'game', mscore: 'game' };
   function cues(prev, cur) {
+    SFX.scene(SCENES[kind(cur)] || 'menu');
     if (prev === cur) {
       if (fresh.peg > 0 && fresh.peg <= 2) SFX.play('peg');
       if (fresh.key > 0 && fresh.key <= 2) SFX.play('key');
       return;
     }
     var a = kind(prev), b = kind(cur), R = L.G && L.G.round;
+    if (a === 'bscore' && b === 'bguess') { SFX.play('key', 0.05); SFX.play('key', 0.2); SFX.play('turn', 0.45); }
+    if (a === 'tteam' && b === 'bguess') SFX.play('turn', 0.1);
+    if (a === 'hostwait' && b === 'lobby') SFX.play('join');
+    if (b === 'between') { SFX.play('whoosh', 0.1); SFX.play('whoosh', 0.75); }
     if (b === 'intro') { SFX.play('tick', 0.05); SFX.play('tick', 1); SFX.play('tick', 2); SFX.play('go', 3); }
     else if ((a === 'makerset' || a === 'bwait' || a === 'intro') && (b === 'bguess' || b === 'mwatch' || b === 'tteam')) SFX.play('lock');
     else if (b === 'reveal' && R && R.result) {
       var ids = Object.keys(R.result.results), ok = ids.some(function (id) { return R.result.results[id].cracked; });
-      SFX.play('shield', 0.4); SFX.play('flash', 1.3); SFX.play(ok ? 'cracked' : 'denied', 1.4); SFX.play('stamp', 2.1);
+      SFX.duck(4.4); SFX.play('shield', 0.4); SFX.play('flash', 1.3); SFX.play(ok ? 'cracked' : 'denied', 1.4); SFX.play('stamp', 2.1);
       scramble();
     } else if (b === 'bdone') {
       var mb = R && R.boards[boardIdFor(R, me())];
+      SFX.duck(2.2);
       if (mb && mb.cracked) { SFX.play('flash', 0.05); SFX.play('cracked', 0.1); } else SFX.play('denied', 0.05);
-    } else if (b === 'final') { SFX.play('flash', 0.25); SFX.play('flash', 0.9); SFX.play('stamp', 1.3); }
-    else if (b === 'mscore' && a !== 'mscore') SFX.play('key');
+    } else if (b === 'final') { SFX.duck(3.4); SFX.play('flash', 0.25); SFX.play('flash', 0.9); SFX.play('stamp', 1.3); SFX.play('fanfare', 1.5); }
+    else if (b === 'mscore' && a !== 'mscore') SFX.play('turn', 0.05);
   }
   var HEX = '0123456789ABCDEF#$%&@*';
   function scramble() {
@@ -1434,6 +1601,7 @@
     cancelJoin: function () { guestStop(); L.role = null; L.screen = 'join'; L.conn = 'idle'; L.err = ''; render(); },
     join: function () { if (L.joinCode.length === 4) guestJoin(L.joinCode); },
     rules: function () { L.sheet = 'rules'; render(); },
+    music: function (d) { SFX.setMusic(d.v === 'on'); render(); },
     sound: function (d) { SFX.set(d.v === 'on'); render(); if (d.v === 'on') setTimeout(function () { SFX.play('peg'); }, 60); },
     localStyle: function (d) { store.set(LS.style, d.v === 'hacker' ? 'hacker' : 'noir'); render(); },
     invite: function () { L.sheet = 'invite'; render(); },
@@ -1480,12 +1648,12 @@
     hole: function (d) {
       var i = +d.i, cur = L.G.round.boards[myBid()].cur[i];
       if (L.held) { if (cur !== L.held) { buzz(); act({ type: 'peg', i: i, c: L.held }); } }
-      else if (cur) act({ type: 'peg', i: i, c: null });
+      else if (cur) { SFX.play('lift'); act({ type: 'peg', i: i, c: null }); }
     },
     clearRow: function () { act({ type: 'clearRow' }); },
     handOver: function () { L.held = null; act({ type: 'handOver' }); },
     hintMenu: function () { L.sheet = 'hint'; render(); },
-    hint: function () { L.hintBase = ((L.G.hintLog && L.G.hintLog[me()]) || []).length; L.sheet = 'hintResult'; act({ type: 'hint' }); render(); },
+    hint: function () { SFX.play('hint', 0.3); L.hintBase = ((L.G.hintLog && L.G.hintLog[me()]) || []).length; L.sheet = 'hintResult'; act({ type: 'hint' }); render(); },
     watch: function (d) { L.watch = d.p; render(); },
     key: function (d) { buzz(); act({ type: 'key', k: d.k, b: queue()[0] }); },
     unkey: function (d) { var b = queue()[0], i = +d.i; if (b && i < L.G.round.boards[b].keys.length) act({ type: 'unkey', i: i, b: b }); },
@@ -1495,6 +1663,11 @@
     nextReady: function () { act({ type: 'nextReady' }); },
     rematch: function () { L.introSeen = ''; L.revealDone = ''; act({ type: 'rematch' }); }
   };
+  // Sounds for taps; pegs, key pegs and screen changes get theirs from cues().
+  var TAPS = { host: 'tap', resume: 'tap', rejoin: 'tap', gojoin: 'tap', home: 'tap', join: 'tap', cancelJoin: 'tap', rules: 'tap', invite: 'tap', closeSheet: 'tap', tipOk: 'tap', tipsOff: 'tap', tipsOn: 'tap',
+    localStyle: 'tap', token: 'pick', ready: 'tap', unready: 'tap', toSides: 'tap', toLobby: 'tap', firstMaker: 'tap', toss: 'shuffle', rule: 'tap', toggle: 'tap', agree: 'tap', start: 'tap',
+    introDone: 'tap', unsecret: 'lift', randomSecret: 'shuffle', pick: 'pick', clearRow: 'lift', handOver: 'whoosh', hintMenu: 'tap', watch: 'tap', unkey: 'lift', clearKeys: 'lift',
+    handBack: 'whoosh', revealDone: 'tap', nextReady: 'tap', rematch: 'shuffle', leave: 'tap', copy: 'tap', share: 'tap' };
   function focusCode() { setTimeout(function () { var el = document.getElementById('code-in'); if (el) { try { el.focus(); } catch (e) {} } }, 50); }
   app.addEventListener('click', function (e) {
     var el = e.target.closest('[data-a]');
@@ -1502,7 +1675,9 @@
     if (el.classList.contains('sheetbg') && e.target.closest('[data-stop]')) return;
     if (el.disabled) return;
     wake(); SFX.unlock();
-    var fn = handlers[el.getAttribute('data-a')];
+    var an = el.getAttribute('data-a');
+    if (TAPS[an]) SFX.play(TAPS[an]);
+    var fn = handlers[an];
     if (fn) { e.preventDefault(); fn(el.dataset, el, e); }
   });
   app.addEventListener('input', function (e) {
@@ -1525,6 +1700,55 @@
     if (e.target.id === 'code-in' && L.joinCode.length === 4 && !L.role) { e.preventDefault(); guestJoin(L.joinCode); }
   });
 
+
+  // ---------- opening titles: once per launch. The tap that ends them is also what lets a phone play sound. ----------
+  function splash() {
+    var hk = localStyle() === 'hacker', el = document.createElement('div');
+    document.documentElement.setAttribute('data-theme', localStyle());
+    el.id = 'splash'; el.className = 'splash';
+    el.setAttribute('role', 'button'); el.setAttribute('tabindex', '0'); el.setAttribute('aria-label', 'Codebreaker. Tap to enter');
+    var word = 'CODEBREAKER'.split('').map(function (ch, i) { return '<span style="--i:' + i + '">' + ch + '</span>'; }).join('');
+    var pegs = ['ruby', 'amber', 'jade', 'cobalt'].map(function (c, i) { return '<div class="hole"><div class="peg ' + c + '" style="animation-delay:' + (2.15 + i * 0.16).toFixed(2) + 's"></div></div>'; }).join('');
+    var body;
+    if (hk) {
+      var cols = '';
+      for (var c = 0; c < 15; c++) {
+        var s = '';
+        for (var k = 0; k < 26; k++) s += HEX[(Math.random() * 16) | 0] + '<br>';
+        cols += '<div class="mcol" style="left:' + (c * 6.8 + 1) + '%;animation-duration:' + (2.6 + (c * 7) % 5 * 0.6).toFixed(1) + 's;animation-delay:-' + ((c * 13) % 30 / 10) + 's;opacity:' + (0.25 + (c * 5) % 6 / 10).toFixed(2) + '">' + s + '</div>';
+      }
+      var boot = ['&gt; bios 6.6 · memory check ... ok', '&gt; mount /dev/pegs ... ok', '&gt; cipher matrix <b class="bar"></b> 100%', '&gt; firewall ... <em>ACCESS GRANTED</em>'];
+      body = '<div class="mrain" aria-hidden="true">' + cols + '</div><div class="grid3d" aria-hidden="true"><i></i></div><div class="sboot" aria-hidden="true">' + boot.map(function (l, i) { return '<div class="sbl" style="animation-delay:' + (0.1 + i * 0.42).toFixed(2) + 's">' + l + '</div>'; }).join('') + '</div>';
+    } else {
+      body = '<div class="srain" aria-hidden="true"></div><div class="sbeam" aria-hidden="true"></div><div class="sbeam b2" aria-hidden="true"></div><div class="sflash" aria-hidden="true"></div>';
+    }
+    el.innerHTML = body + '<div class="stitle"><div class="sword disp">' + word + '</div><div class="stag"><span>' + (hk ? '&gt; breach the code_' : 'Crack the code. Trust no one.') + '</span></div><div class="spegs">' + pegs + '</div></div>' +
+      '<div class="senter">' + (hk ? '[ tap to enter ]' : 'Tap to enter') + '</div>';
+    document.body.appendChild(el);
+    if (hk) {
+      // the title decrypts itself, left to right
+      var spans = el.querySelectorAll('.sword span'), t0 = Date.now() + 1700;
+      var iv = setInterval(function () {
+        var dt = Date.now() - t0;
+        if (dt < 0) return;
+        for (var i = 0; i < spans.length; i++) spans[i].textContent = dt > 120 + i * 60 ? 'CODEBREAKER'[i] : HEX[(Math.random() * HEX.length) | 0];
+        if (dt > 120 + spans.length * 60) clearInterval(iv);
+      }, 45);
+    }
+    var gone = false;
+    function enter() {
+      if (gone) return;
+      gone = true;
+      SFX.unlock(); SFX.play('sting'); SFX.duck(1.6);
+      el.classList.add('out');
+      app.innerHTML = ''; render();
+      setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 950);
+    }
+    el.addEventListener('click', enter);
+    el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); enter(); } });
+    try { el.focus({ preventScroll: true }); } catch (e) {}
+  }
+
   // ---------- boot ----------
   if (typeof Peer === 'undefined') {
     app.innerHTML = '<div class="scr" style="justify-content:center;text-align:center">Codebreaker could not load its connection library.</div>';
@@ -1540,4 +1764,5 @@
   } else if (recent(sh) && sh.G && sh.G.phase !== 'lobby') { hostStart(true); return; }
   else if (recent(sg)) { L.joinCode = sg.code; guestJoin(sg.code); return; }
   render();
+  splash();
 })();

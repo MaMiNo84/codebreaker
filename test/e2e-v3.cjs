@@ -46,11 +46,11 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); };
   const toastText = async (p) => (await p.locator('.toast').count()) ? await p.locator('.toast').innerText() : '';
 
   // ---- lobby ----
-  await A.goto(BASE);
+  await A.goto(BASE); await A.click('#splash');
   await tap(A, '[data-a="host"]');
   await waitScreen(A, 'hostwait');
   const url = (await A.locator('.urlbox').innerText()).trim();
-  for (const p of [B, Cc]) { await p.goto(url); await tap(p, '[data-a="join"]'); await waitScreen(p, 'lobby'); }
+  for (const p of [B, Cc]) { await p.goto(url); await p.click('#splash'); await tap(p, '[data-a="join"]'); await waitScreen(p, 'lobby'); }
   await A.fill('#name-in', 'Anna'); await B.fill('#name-in', 'Bram'); await Cc.fill('#name-in', 'Cas');
   await sleep(500);
   for (const p of all) await tap(p, '[data-a="ready"]');

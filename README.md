@@ -18,3 +18,7 @@ Live: https://mamino84.github.io/codebreaker/ (the `gh-pages` branch of MaMiNo84
 Deploy: `bun build.ts`, then copy `dist/codebreaker/index.html` to the `gh-pages` branch (that branch holds only the built page).
 
 Styles: Noir (default) and Hacker. The host picks one in Settings; the welcome screen has a local switch.
+
+Audio is synthesised in the page with Web Audio, no sound files: effects for every move, plus a music loop per style (a noir jazz trio, a hacker synthwave track). Effects and Music switch on and off separately on the welcome screen and in How to play. The opening titles end on a tap, because phones only allow sound after one. On an iPhone the ring/silent switch mutes it.
+
+The tests tap the opening titles away (`#splash`) before playing.
