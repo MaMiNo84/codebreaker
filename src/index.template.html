@@ -510,6 +510,8 @@ html[data-theme="hacker"],html[data-theme="hacker"] body{background:#010302}
 [data-theme="hacker"] .splash.out{animation:glitchout .55s steps(6,end) forwards}
 @keyframes glitchout{0%{clip-path:inset(0 0 0 0);transform:none;opacity:1}20%{clip-path:inset(10% 0 50% 0);transform:translateX(-12px);filter:hue-rotate(60deg)}40%{clip-path:inset(55% 0 12% 0);transform:translateX(14px)}60%{clip-path:inset(30% 0 40% 0);transform:translateX(-6px);opacity:.8}80%{clip-path:inset(48% 0 48% 0);transform:scaleY(.2);opacity:.6}100%{clip-path:inset(50% 0 50% 0);opacity:0}}
 .stake{margin-top:3px;font-size:12px;color:var(--gold2);opacity:.9}
+.hole.sealed{animation:sealed 1.6s ease-in-out infinite}
+@keyframes sealed{0%,100%{opacity:.45}50%{opacity:1}}
 </style>
 </head>
 <body>

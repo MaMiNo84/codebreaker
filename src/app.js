@@ -350,6 +350,9 @@
     var R = V.round;
     if (R && (V.phase === 'setcode' || V.phase === 'play') && R.maker !== pid) {
       R.secret = R.secret.map(function (c) { return c ? 'x' : null; });
+      // Key pegs still being placed stay on the Codemaker's phone: the order (and the moment) each one goes in
+      // would tell a Codebreaker which position it is about. They arrive all at once, gold first, on hand-back.
+      Object.keys(R.boards).forEach(function (id) { if (R.boards[id].keys) R.boards[id].keys = []; });
       if (R.mode !== 'team') {
         Object.keys(R.boards).forEach(function (id) {
           if (id === pid) return;
@@ -1246,10 +1249,10 @@
     var G = L.G, R = G.round, bid = myBid(), b = R.boards[bid], k = b.guesses.length + 1, big = '', cnt = { b: 0, w: 0 }, rk = gk() + ':' + bid + ':r' + b.guesses.length;
     for (var i = 0; i < 4; i++) {
       var kk = b.keys[i];
-      big += '<div class="hole" style="width:24px;height:24px">' + (kk ? '<div class="peg ' + (kk === 'b' ? 'kb' : 'kp') + anim(rk + ':B' + kk + cnt[kk]) + '" data-k="' + rk + ':B' + kk + (cnt[kk]++) + '"></div>' : '') + '</div>';
+      big += '<div class="hole sealed" style="width:24px;height:24px;animation-delay:' + (i * 0.25) + 's">' + (kk ? '<div class="peg ' + (kk === 'b' ? 'kb' : 'kp') + anim(rk + ':B' + kk + cnt[kk]) + '" data-k="' + rk + ':B' + kk + (cnt[kk]++) + '"></div>' : '') + '</div>';
     }
     var q = queue(), ahead = q.indexOf(bid) > 0 ? q[0] : null;
-    var line = ahead ? nm(R.maker) + ' is scoring ' + boardName(ahead) + '’s guess first. Yours is next.' : 'You see each key peg the moment it’s placed.';
+    var line = ahead ? nm(R.maker) + ' is scoring ' + boardName(ahead) + '’s guess first. Yours is next.' : 'The key pegs stay hidden until ' + nm(R.maker) + ' hands the board back, so the order they go in gives nothing away.';
     var title = (R.mode === 'team' ? 'The team’s' : 'Your') + ' guess ' + k + ' is being scored';
     return '<div class="scr" data-k="bscore' + gk() + '">' + gameHdr('Guess ' + k + '/' + G.rules.rows + ' ' + roleChip(false)) + connBanner() + othersStrip() +
       boardHtml(b, bid, { blue: true }) +
@@ -1308,7 +1311,7 @@
       '<div style="flex:1;display:flex;flex-direction:column;gap:8px"><div class="lab" style="font-size:11px">KEY PEGS</div>' +
       '<button class="tray" data-a="key" data-k="b"' + (full ? ' disabled' : '') + ' style="flex:1;border-radius:16px;padding:10px 12px;display:flex;align-items:center;gap:10px;text-align:left' + (full ? ';opacity:.5' : '') + '"><div class="peg kb" style="width:28px;height:28px"></div><div><div style="font:700 14px Inter,sans-serif;color:var(--gold2)">Gold</div><div style="font-size:12px;line-height:1.3;color:#D4D4D8">Right colour, right position</div></div></button>' +
       '<button class="tray" data-a="key" data-k="w"' + (full ? ' disabled' : '') + ' style="flex:1;border-radius:16px;padding:10px 12px;display:flex;align-items:center;gap:10px;text-align:left' + (full ? ';opacity:.5' : '') + '"><div class="peg kp" style="width:28px;height:28px"></div><div><div style="font:700 14px Inter,sans-serif;color:#FFFFFF">White</div><div style="font-size:12px;line-height:1.3;color:#D4D4D8">Right colour, wrong position</div></div></button></div></div>' +
-      '<div style="font-size:13px;line-height:1.45;color:var(--dim);text-align:center">Key-peg order doesn’t matter. Leave a spot empty for no match. ' + (R.mode === 'team' ? 'The Codebreakers see' : nm(placer) + ' sees') + ' each key peg as you place it.</div>' + also +
+      '<div style="font-size:13px;line-height:1.45;color:var(--dim);text-align:center">Key-peg order doesn’t matter. Leave a spot empty for no match. ' + (R.mode === 'team' ? 'The Codebreakers see' : nm(placer) + ' sees') + ' your key pegs only when you hand the board back, gold first.</div>' + also +
       '<div class="bottom"><button class="btn btn-p" data-a="handBack" data-b="' + sel + '">' + label + '</button></div></div>';
   }
   function focusBoard() { var R = L.G.round, mine = myBid(); return mine && R.boards[mine] ? mine : boardIds()[0] || null; }
@@ -1457,7 +1460,7 @@
       return '<div class="sheetbg" data-a="closeSheet"><div class="sheet" role="dialog" aria-modal="true" aria-label="How to play" data-stop="1"><h2 class="disp">How to play</h2><ol>' +
         '<li>Each round one player is the <b>Codemaker</b> and hides a code of 4 coloured pegs behind the shield. Everyone else is a <b>Codebreaker</b>.</li>' +
         '<li>A Codebreaker fills the 4 positions of the next row with a guess, then hands the board to the Codemaker.</li>' +
-        '<li>The Codemaker places one key peg per match: <b>gold</b> = right colour in the right position, <b>white</b> = right colour in the wrong position. The order of key pegs doesn’t matter.</li>' +
+        '<li>The Codemaker places one key peg per match (the Codebreakers only see them when the board is handed back, gold first, so the order gives nothing away): <b>gold</b> = right colour in the right position, <b>white</b> = right colour in the wrong position. The order of key pegs doesn’t matter.</li>' +
         '<li>Example:' + SCORE_EXAMPLE + '</li>' +
         '<li>Four gold pegs means the code is cracked. Scoring is a setting.' + (G && G.rules && G.rules.scoring === 'breaker' ? ' <b>This game: Codebreakers score.</b>' : (G && G.rules ? ' <b>This game: the Codemaker scores.</b>' : '')) + '<br><b>Codemaker scores</b> (the original board game): 1 point per guess used on every board, plus 1 for each board that never cracks it.<br><b>Codebreakers score</b>: crack it in fewer guesses for more points. With 10 rows, guess 1 is worth 10, the last row 1, not cracked 0.</li>' +
         '<li>With 3 or more players, Codebreakers either race on their own boards or share one board and take turns, one row each.</li>' +

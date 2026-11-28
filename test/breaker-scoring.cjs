@@ -45,7 +45,16 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); };
   const second = first === B ? C : B;
   const stake = (await first.locator('.stake').innerText()).trim();
   console.log('stake on guess 1:', stake); assert(stake === 'Crack it on this guess: +8 each', 'stake text');
-  await guess(first, ['ruby', 'ruby', 'ruby', 'ruby']); await score(['b']);
+  // guess 1 = 1 gold + 2 white. Anna places them white, gold, white: Bram/Cas must see nothing until hand-back, then gold first.
+  await guess(first, ['cobalt', 'jade', 'amber', 'pearl']);
+  await wait(A, 'mscore'); for (const k of ['w', 'b', 'w']) await tap(A, `[data-a="key"][data-k="${k}"]`);
+  await sleep(600);
+  const liveSeen = await first.locator('.keys .peg, .sealed .peg').count() + await second.locator('.keys .peg').count();
+  console.log('key pegs a Codebreaker sees while Anna scores:', liveSeen); assert(liveSeen === 0, 'no live key pegs');
+  await tap(A, '[data-a="handBack"]');
+  await wait(second, 'bguess');
+  const order = await second.locator('.row .keys').last().locator('.peg').evaluateAll((els) => els.map((e) => (e.className.match(/\bk[bp]\b/) || [''])[0]));
+  console.log('row 1 key pegs after hand-back:', order.join(' ')); assert(order.join(' ') === 'kb kp kp', 'gold first after hand-back');
   await wait(second, 'bguess');
   console.log('stake on guess 2:', (await second.locator('.stake').innerText()).trim());
   await guess(second, ['jade', 'cobalt', 'amber', 'ruby']); await score(['b', 'b', 'b', 'b']);
