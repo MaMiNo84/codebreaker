@@ -7,6 +7,9 @@
   var ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   var PREFIX = 'codebreaker-v3-';
   var MAX_PLAYERS = 6;
+  var STYLE_NAMES = { noir: 'Noir', hacker: 'Hacker', xmas: 'Christmas' };
+  // Santa's sleigh and reindeer as one silhouette (the Christmas style flies it across the sky)
+  var SLEIGH = "<svg viewBox='0 0 240 62' width='100%' fill='currentColor' aria-hidden='true'><path d='M52 24 L113 31 M52 24 L158 28 M52 24 L203 25' stroke='currentColor' stroke-width='1' fill='none'/><path d='M4 55 Q0 47 9 47 L60 47 Q69 47 73 37 L77 37 Q74 52 61 53 L13 53 Q9 53 11 57 Z'/><path d='M15 47 L18 31 Q19 27 24 27 L57 27 Q65 27 63 35 L61 47 Z'/><circle cx='25' cy='22' r='9'/><path d='M37 28 Q37 17 46 16 Q54 17 54 28 Z'/><circle cx='47' cy='12' r='5'/><path d='M42 10 L53 9 L59 2 Z'/><circle cx='59.5' cy='2.5' r='2'/><ellipse cx='105' cy='34' rx='13' ry='5.5'/><path d='M113 31 L119 23 L125 23 L127 26 L121 27 L117 35 Z'/><path d='M119 23 L116 15 M117 19 L113 17 M122 23 L123 14 M123 19 L127 16' stroke='currentColor' stroke-width='1.4' stroke-linecap='round' fill='none'/><path d='M112 37 L121 41 L126 39 M110 38 L117 44 M98 37 L89 40 L84 38 M100 38 L92 44' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round' fill='none'/><circle cx='92' cy='32' r='1.8'/><ellipse cx='150' cy='31' rx='13' ry='5.5'/><path d='M158 28 L164 20 L170 20 L172 23 L166 24 L162 32 Z'/><path d='M164 20 L161 12 M162 16 L158 14 M167 20 L168 11 M168 16 L172 13' stroke='currentColor' stroke-width='1.4' stroke-linecap='round' fill='none'/><path d='M157 34 L166 38 L171 36 M155 35 L162 41 M143 34 L134 37 L129 35 M145 35 L137 41' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round' fill='none'/><circle cx='137' cy='29' r='1.8'/><ellipse cx='195' cy='28' rx='13' ry='5.5'/><path d='M203 25 L209 17 L215 17 L217 20 L211 21 L207 29 Z'/><path d='M209 17 L206 9 M207 13 L203 11 M212 17 L213 8 M213 13 L217 10' stroke='currentColor' stroke-width='1.4' stroke-linecap='round' fill='none'/><path d='M202 31 L211 35 L216 33 M200 32 L207 38 M188 31 L179 34 L174 32 M190 32 L182 38' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round' fill='none'/><circle cx='182' cy='26' r='1.8'/><circle class='rudolph' cx='218' cy='20' r='2.3' fill='#FF3B3B'/></svg>";
   var LS = { host: 'codebreaker.host.v3', guest: 'codebreaker.guest.v3', profile: 'codebreaker.profile.v1', tips: 'codebreaker.tips.v2', style: 'codebreaker.style.v1', sound: 'codebreaker.sound.v1', music: 'codebreaker.music.v1' };
   var app = document.getElementById('app');
 
@@ -35,7 +38,7 @@
     if (q.get('peerhost')) { o.host = q.get('peerhost'); o.port = +(q.get('peerport') || 9000); o.path = q.get('peerpath') || '/'; o.secure = q.get('peersecure') === '1'; }
     return o;
   }
-  function localStyle() { var v = store.get(LS.style); return v === 'hacker' ? 'hacker' : 'noir'; }
+  function localStyle() { var v = store.get(LS.style); return v === 'hacker' || v === 'xmas' ? v : 'noir'; }
   function joinUrl(code) { return location.origin + location.pathname + location.search + '#t=' + code; }
 
   // ---------- shared round helpers (host rules and every phone's screens) ----------
@@ -228,7 +231,7 @@
         if (a.mode === 'own' || a.mode === 'team') G.rules.mode = a.mode;
         if (a.finish === 'all' || a.finish === 'first') G.rules.finish = a.finish;
         if (a.scoring === 'maker' || a.scoring === 'breaker') G.rules.scoring = a.scoring;
-        if (a.style === 'noir' || a.style === 'hacker') G.rules.style = a.style;
+        if (STYLE_NAMES[a.style]) G.rules.style = a.style;
         if ([8, 10, 12].indexOf(a.rows) >= 0) G.rules.rows = a.rows;
         if (typeof a.repeats === 'boolean') G.rules.repeats = a.repeats;
         if (['off', 'reveal', 'each'].indexOf(a.check) >= 0) G.rules.check = a.check;
@@ -369,7 +372,8 @@
     var ctx = null, master = null, fxBus = null, mBus = null, rev = null, dly = null, revSend = null, dlySend = null, fxRev = null, fxDly = null, noiseBuf = null, last = {}, roomFor = '';
     function on() { return store.get(LS.sound) !== false; }
     function musicOn() { return store.get(LS.music) !== false; }
-    function hacker() { return document.documentElement.getAttribute('data-theme') === 'hacker'; }
+    function theme() { var t = document.documentElement.getAttribute('data-theme'); return t === 'hacker' || t === 'xmas' ? t : 'noir'; }
+    function hacker() { return theme() === 'hacker'; }
     function build() {
       var AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return false;
@@ -396,12 +400,12 @@
       return true;
     }
     function room() {
-      var th = hacker() ? 'h' : 'n';
+      var th = theme().charAt(0);
       if (!ctx || th === roomFor) return;
       roomFor = th;
-      var h = th === 'h', t = ctx.currentTime;
-      revSend.gain.setTargetAtTime(h ? 0.04 : 0.5, t, 0.2); dlySend.gain.setTargetAtTime(h ? 0.26 : 0, t, 0.2);
-      fxRev.gain.setTargetAtTime(h ? 0 : 0.22, t, 0.2); fxDly.gain.setTargetAtTime(h ? 0.12 : 0, t, 0.2);
+      var h = th === 'h', x = th === 'x', t = ctx.currentTime;
+      revSend.gain.setTargetAtTime(h ? 0.04 : (x ? 0.3 : 0.5), t, 0.2); dlySend.gain.setTargetAtTime(h ? 0.26 : 0, t, 0.2);
+      fxRev.gain.setTargetAtTime(h ? 0 : (x ? 0.3 : 0.22), t, 0.2); fxDly.gain.setTargetAtTime(h ? 0.12 : 0, t, 0.2);
       dly.delayTime.setValueAtTime(h ? (60 / 112) * 0.75 : 0.3, t);
     }
     function unlock() {
@@ -474,19 +478,70 @@
         else { stab([293.7, 370, 440, 554.4], 0.5, 0.08, 3000, 900, 0); stab([293.7, 370, 440, 659.3], 2.2, 0.09, 3400, 500, 0.55); tone('sine', 73.4, null, 1.6, 0.4, 0.55); }
       }
     };
+    // a struck bell: a few inharmonic partials that die away at different speeds
+    function bell(f, dur, vol, delay) {
+      var t = ctx.currentTime + (delay || 0);
+      [[1, 1, 1], [2.76, 0.32, 0.45], [5.4, 0.12, 0.22], [0.5, 0.15, 0.7]].forEach(function (p) {
+        var o = ctx.createOscillator(), g = ctx.createGain(), d = dur * p[2];
+        o.type = 'sine'; o.frequency.value = f * p[0];
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol * p[1], t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+        o.connect(g); g.connect(fxBus); o.start(t); o.stop(t + d + 0.05);
+      });
+    }
+    // sleigh bells: a handful of tiny metal hits
+    function jingle(n, vol, delay) {
+      for (var i = 0; i < n; i++) {
+        var d = (delay || 0) + i * 0.032 + Math.random() * 0.012;
+        noise(0.045, vol, d, 'bandpass', 6500 + Math.random() * 3500, 7);
+        tone('sine', 3800 + Math.random() * 2600, null, 0.07, vol * 0.1, d);
+      }
+    }
+    // Christmas versions of every sound: bells, sleigh bells and wrapping paper
+    var xlib = {
+      tap: function () { tone('sine', 1320, 990, 0.06, 0.07); },
+      pick: function () { bell(2093, 0.35, 0.08); },
+      peg: function () { bell(1760, 0.45, 0.11); noise(0.012, 0.25, 0, 'highpass', 7000, 1); },
+      lift: function () { tone('sine', 1400, 2300, 0.08, 0.08); },
+      key: function () { bell(2637, 0.6, 0.1); },
+      tick: function () { jingle(3, 0.35); },
+      go: function () { [1047, 1319, 1568].forEach(function (f) { bell(f, 1.2, 0.09); }); jingle(8, 0.35); },
+      lock: function () { for (var i = 0; i < 6; i++) noise(0.03, 0.32, i * 0.045, 'bandpass', 2400 + Math.random() * 2200, 2); bell(1047, 0.9, 0.11, 0.3); bell(1568, 0.9, 0.09, 0.38); },
+      shield: function () { for (var i = 0; i < 9; i++) noise(0.035, 0.34, i * 0.05, 'bandpass', 2000 + i * 300, 2); sweep(0.5, 0.25, 900, 5200, 0.1, 2); jingle(10, 0.3, 0.45); },
+      cracked: function () { [1047, 1319, 1568, 2093, 2637, 3136].forEach(function (f, i) { bell(f, 1.1, 0.1, i * 0.09); }); jingle(14, 0.35, 0.1); },
+      denied: function () { bell(784, 0.9, 0.11); bell(659, 0.9, 0.11, 0.28); bell(523, 1.4, 0.13, 0.56); },
+      stamp: function () { tone('sine', 150, 60, 0.2, 0.45); jingle(5, 0.3); },
+      flash: function () { for (var i = 0; i < 8; i++) tone('sine', 2500 + Math.random() * 3000, null, 0.09, 0.04, i * 0.03); },
+      alert: function () { bell(1319, 0.7, 0.11); bell(1047, 0.9, 0.11, 0.2); },
+      whoosh: function () { sweep(0.55, 0.4, 500, 3200, 0, 1.1); jingle(6, 0.24, 0.12); },
+      shuffle: function () { jingle(10, 0.38); },
+      turn: function () { bell(1319, 0.8, 0.13); bell(1047, 1, 0.13, 0.22); },
+      hint: function () { [1568, 1976, 2349, 3136].forEach(function (f, i) { bell(f, 0.8, 0.08, i * 0.08); }); for (var i = 0; i < 6; i++) tone('sine', 3000 + Math.random() * 2500, null, 0.08, 0.03, 0.35 + i * 0.04); },
+      join: function () { jingle(8, 0.4); bell(1568, 0.7, 0.09, 0.12); },
+      sting: function () {
+        sweep(0.95, 0.3, 600, 9000, 0, 2); jingle(10, 0.25, 0.3);
+        [523, 659, 784, 1047, 1319].forEach(function (f) { bell(f, 2.2, 0.08, 0.95); });
+        tone('sine', 98, 49, 1.2, 0.5, 0.95); noise(1.6, 0.16, 1, 'highpass', 6500, 0.7); jingle(18, 0.38, 0.95);
+      },
+      fanfare: function () {
+        // the opening of Jingle Bells (James Lord Pierpont, 1857: public domain), on bells
+        [[1319, 0], [1319, 1], [1319, 2], [1319, 4], [1319, 5], [1319, 6], [1319, 8], [1568, 9], [1047, 10], [1175, 11.5], [1319, 12]].forEach(function (x) { bell(x[0], x[1] >= 12 ? 1.6 : 0.6, 0.11, x[1] * 0.17); });
+        jingle(14, 0.3, 0.05); jingle(14, 0.3, 2.0);
+      }
+    };
+    function sfx(name) { return theme() === 'xmas' && xlib[name] ? xlib[name] : lib[name]; }
     function play(name, delay) {
       if (!lib[name]) return;
-      if (delay) { setTimeout(function () { if (ready()) lib[name](); }, delay * 1000); return; }
+      if (delay) { setTimeout(function () { if (ready()) sfx(name)(); }, delay * 1000); return; }
       if (!on() || !ctx) return;
       if (ctx.state !== 'running') {
         // a context created in this very tap can still be starting up: play once it runs
-        if (ctx.state !== 'closed' && document.visibilityState === 'visible') ctx.resume().then(function () { if (ready()) { room(); lib[name](); } }, function () {});
+        if (ctx.state !== 'closed' && document.visibilityState === 'visible') ctx.resume().then(function () { if (ready()) { room(); sfx(name)(); } }, function () {});
         return;
       }
       room();
       var now = Date.now();
       if (last[name] && now - last[name] < 60) return;
-      last[name] = now; lib[name]();
+      last[name] = now; sfx(name)();
     }
 
     // ---------- music: two small bands that play for as long as the game is open, written as step patterns ----------
@@ -541,17 +596,78 @@
       if (e === 0) HACK.chords[bar].forEach(function (n) { [-9, 9].forEach(function (d) { mv(t, { type: 'sawtooth', f: mid(n - 12), det: d, dur: spb * 16, vol: 0.014, a: spb * 6, cut: 1200 }); }); });
       if (chorus % 4 !== 0) { var ch = HACK.chords[bar], idx = [0, 1, 2, 1, 0, 1, 2, 3][e % 8]; mv(t, { type: 'square', f: mid(idx === 3 ? ch[0] + 12 : ch[idx]), dur: spb * 0.8, vol: 0.032, cut: 2600 + 1600 * Math.sin(s / 32), cut1: 700 }); }
     }
+    // Christmas: a music-box medley of three public-domain carols (Jingle Bells, We Wish You a Merry Christmas,
+    // Deck the Halls) over an oom-pah bass, plucked chords, soft strings and sleigh bells. Written in eighth notes.
+    var XM = (function () {
+      var NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+      function midi(s) { var r = /^([A-G])(#|b)?(\d)$/.exec(s); return r ? 12 * (+r[3] + 1) + NOTE[r[1]] + (r[2] === '#' ? 1 : (r[2] === 'b' ? -1 : 0)) : 0; }
+      var CH = {  // bass root, bass fifth, chord notes
+        C: [48, 43, [60, 64, 67]], F: [53, 48, [57, 60, 65]], G: [43, 50, [55, 59, 62]], G7: [43, 50, [53, 59, 62]], D: [50, 45, [54, 57, 62]],
+        D7: [50, 45, [54, 57, 60]], A7: [45, 52, [55, 61, 64]], B7: [47, 54, [57, 63, 66]], Em: [52, 47, [55, 59, 64]]
+      };
+      var songs = [
+        { bpm: 138, bar: 8, ch: 'C C C C F C D7 G7 C C C C F C G7 C',
+          mel: 'E5:2 E5:2 E5:4|E5:2 E5:2 E5:4|E5:2 G5:2 C5:3 D5:1|E5:8|F5:2 F5:2 F5:3 F5:1|F5:2 E5:2 E5:2 E5:1 E5:1|E5:2 D5:2 D5:2 E5:2|D5:4 G5:4|E5:2 E5:2 E5:4|E5:2 E5:2 E5:4|E5:2 G5:2 C5:3 D5:1|E5:8|F5:2 F5:2 F5:3 F5:1|F5:2 E5:2 E5:2 E5:1 E5:1|G5:2 G5:2 F5:2 D5:2|C5:8' },
+        { bpm: 112, bar: 6, ch: 'D G C A7 D B7 Em D7 G',
+          mel: 'r:4 D5:2|G5:2 G5:1 A5:1 G5:1 F#5:1|E5:2 E5:2 E5:2|A5:2 A5:1 B5:1 A5:1 G5:1|F#5:2 D5:2 D5:2|B5:2 B5:1 C6:1 B5:1 A5:1|G5:2 E5:2 D5:1 D5:1|E5:2 A5:2 F#5:2|G5:6' },
+        { bpm: 120, bar: 8, ch: 'C C G7/C G7/C C C G7/C G7/C C C F/C G7/C',
+          mel: 'G5:3 F5:1 E5:2 D5:2|C5:2 D5:2 E5:2 C5:2|D5:1 E5:1 F5:1 D5:1 E5:3 D5:1|C5:2 B4:2 C5:4|G5:3 F5:1 E5:2 D5:2|C5:2 D5:2 E5:2 C5:2|D5:1 E5:1 F5:1 D5:1 E5:3 D5:1|C5:2 B4:2 C5:4|G5:3 F5:1 E5:2 D5:2|C5:2 D5:2 E5:2 C5:2|A5:1 A5:1 A5:1 A5:1 G5:3 F5:1|E5:2 D5:2 C5:4' }
+      ];
+      var steps = [];
+      songs.forEach(function (sg) {
+        var chs = sg.ch.split(' ');
+        sg.mel.split('|').forEach(function (bar, bi) {
+          var first = steps.length, pos = 0, c = (chs[bi] || 'C').split('/');
+          for (var k = 0; k < sg.bar; k++) steps.push({ bpm: sg.bpm, bar: sg.bar, e: k, n: 0, len: 0, ch: k < sg.bar / 2 || !c[1] ? c[0] : c[1] });
+          bar.trim().split(/\s+/).forEach(function (tok) {
+            var p = tok.split(':'), len = +p[1] || 1;
+            if (p[0] !== 'r' && first + pos < steps.length) { steps[first + pos].n = midi(p[0]); steps[first + pos].len = len; }
+            pos += len;
+          });
+        });
+      });
+      return { steps: steps, CH: CH };
+    })();
+    function mbell(t, f, dur, vol) {  // music box: a bright tone and a quieter double octave
+      [[1, 1, 1], [4, 0.22, 0.3], [2, 0.1, 0.5]].forEach(function (p) { mv(t, { f: f * p[0], dur: dur * p[2], vol: vol * p[1], a: 0.003 }); });
+    }
+    function sleighbells(t, vol) {
+      mn(t, { ft: 'bandpass', f: 8000, q: 3, dur: 0.07, vol: vol });
+      mn(t + 0.018, { ft: 'bandpass', f: 10500, q: 4, dur: 0.05, vol: vol * 0.6 });
+    }
+    function xmasStep(s, t) {
+      var X = XM.steps[s % XM.steps.length], spb = 60 / X.bpm / 2, ch = XM.CH[X.ch] || XM.CH.C, pass = Math.floor(s / XM.steps.length), waltz = X.bar === 6;
+      if (X.n) {
+        mbell(t, mid(X.n), Math.max(0.5, X.len * spb * 1.6), 0.13);
+        if (pass % 2 === 1) mv(t, { type: 'triangle', f: mid(X.n - 12), dur: X.len * spb * 0.95, vol: 0.05, a: 0.03 });
+      }
+      if (X.e % 2 === 0) {
+        var b = X.e / 2;
+        if (waltz ? b === 0 : b % 2 === 0) {  // oom
+          var root = waltz || b === 0 ? ch[0] : ch[1];
+          mv(t, { type: 'triangle', f: mid(root), dur: spb * 1.8, vol: 0.28, a: 0.005 });
+          mv(t, { f: mid(root - 12), dur: spb * 1.6, vol: 0.16 });
+        } else ch[2].forEach(function (n) { mv(t, { type: 'triangle', f: mid(n), dur: spb * 0.7, vol: 0.05, a: 0.004 }); });  // pah
+        sleighbells(t, b === 0 ? 0.11 : 0.07);
+      } else sleighbells(t, 0.035);
+      if (X.e === 0) ch[2].forEach(function (n) { mv(t, { type: 'sawtooth', f: mid(n), det: 6, dur: spb * X.bar * 0.95, vol: 0.012, a: spb * 2, cut: 1400 }); });
+      return spb;
+    }
     function tickMusic() {
       if (!ctx || ctx.state !== 'running' || !musicOn()) return;
-      var th = hacker() ? 'hacker' : 'noir';
+      var th = theme();
       if (th !== M.theme) { M.theme = th; M.step = 0; M.next = ctx.currentTime + 0.12; room(); level(0.7); }
       var spb = th === 'hacker' ? 60 / 112 / 4 : 60 / 76 / 2;
       if (M.next < ctx.currentTime - 0.25) M.next = ctx.currentTime + 0.05;
-      while (M.next < ctx.currentTime + 0.3) { (th === 'hacker' ? hackStep : noirStep)(M.step, M.next, spb); M.step++; M.next += spb; }
+      while (M.next < ctx.currentTime + 0.3) {
+        if (th === 'xmas') spb = xmasStep(M.step, M.next);
+        else (th === 'hacker' ? hackStep : noirStep)(M.step, M.next, spb);
+        M.step++; M.next += spb;
+      }
     }
     function target() {
       if (!musicOn()) return 0.0001;
-      var base = M.theme === 'hacker' ? 0.26 : 0.32, k = M.scene === 'game' ? 0.55 : (M.scene === 'quiet' ? 0.12 : 1);
+      var base = M.theme === 'hacker' ? 0.26 : (M.theme === 'xmas' ? 0.36 : 0.32), k = M.scene === 'game' ? 0.55 : (M.scene === 'quiet' ? 0.12 : 1);
       return base * k * (Date.now() < M.duckUntil ? 0.15 : 1);
     }
     function level(tc) { if (!mBus) return; var t = ctx.currentTime; mBus.gain.cancelScheduledValues(t); mBus.gain.setValueAtTime(Math.max(0.0001, mBus.gain.value), t); mBus.gain.setTargetAtTime(target(), t, tc || 0.5); }
@@ -896,7 +1012,7 @@
     }
     return '<div class="pill" aria-label="Your score" style="flex:none"><span class="peg ' + tok(me()) + '"></span>' + fmt(G.scores[me()]) + '<span class="dim">#' + rankOf(me()) + '</span></div>';
   }
-  function roleChip(isMaker) { return isMaker ? '<span class="chip brass">CODEMAKER</span>' : '<span class="chip pc">CODEBREAKER</span>'; }
+  function roleChip(isMaker) { return isMaker ? '<span class="chip brass"><span class="tx">🎅</span>CODEMAKER</span>' : '<span class="chip pc"><span class="tx">🧝</span>CODEBREAKER</span>'; }
   function helpBtn() { return '<button data-a="rules" aria-label="How to play" style="width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.08);font:700 16px Inter,sans-serif;color:var(--ink);flex:none">?</button>'; }
   function gameHdr(left) { return '<div class="hdr"><div class="hl" style="white-space:nowrap;font-size:12px;gap:6px">' + left + '</div><div style="display:flex;align-items:center;gap:8px">' + scorePill() + helpBtn() + '</div></div>'; }
   function connBanner() {
@@ -961,7 +1077,7 @@
       var gh = '';
       for (var i = 0; i < 4; i++) gh += '<div class="hole">' + (R.secret[i] ? '<div class="peg ghost" data-k="g' + gk() + i + '"></div>' : '') + '</div>';
       out += '<div class="ghosts" aria-label="' + R.secret.filter(Boolean).length + ' of 4 pegs placed behind the shield">' + gh + '</div>';
-      out += '<div class="plate tape sheen" style="justify-content:center;padding:0 16px"><span class="tag">' + I.lock + nmU(R.maker) + ' <span class="tn">IS HIDING THE CODE</span><span class="th">IS ENCRYPTING</span></span></div>';
+      out += '<div class="plate tape sheen" style="justify-content:center;padding:0 16px"><span class="tag">' + I.lock + nmU(R.maker) + ' <span class="tn">IS HIDING THE CODE</span><span class="th">IS ENCRYPTING</span><span class="tx">IS WRAPPING THE CODE</span></span></div>';
     } else {
       out += '<div class="plate tape"><div class="q">?</div><div class="q">?</div><div class="q">?</div><div class="q">?</div><span class="tag" style="margin-left:auto;padding:6px 8px" role="img" aria-label="Code hidden behind the shield">' + I.lock + '</span></div>';
     }
@@ -1020,18 +1136,18 @@
     if (fresh(savedHost)) resume += '<button class="btn btn-g" data-a="resume">Resume game ' + esc(savedHost.code) + '</button>';
     if (fresh(savedGuest)) resume += '<button class="btn btn-g" data-a="rejoin">Rejoin game ' + esc(savedGuest.code) + '</button>';
     var logo = ['ruby', 'amber', 'jade', 'cobalt'].map(function (c, i) { return '<div class="hole" style="width:54px;height:54px"><div class="peg ' + c + ' drop" style="width:44px;height:44px;animation-delay:' + (0.15 + i * 0.2) + 's"></div></div>'; }).join('');
-    return '<div class="scr" data-k="welcome"><div class="wrain" aria-hidden="true"></div><div class="grid3d" aria-hidden="true"><i></i></div>' +
+    return '<div class="scr" data-k="welcome"><div class="wrain" aria-hidden="true"></div><div class="grid3d" aria-hidden="true"><i></i></div>' + '<div class="xdecor" aria-hidden="true"><div class="wsleigh">' + SLEIGH + '</div><div class="xground"><span class="xe tree">🎄</span><span class="xe gift">🎁</span><span class="xe elf">🧝</span><span class="xe snowman">⛄</span></div></div>' +
       '<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding-top:16px">' +
       '<div class="wood logo3d" style="border-radius:26px;padding:20px 22px;display:flex;gap:14px" aria-hidden="true">' + logo + '</div>' +
       '<div style="text-align:center;animation:rise .6s ease 1s both"><h1 class="disp title-glow" style="margin:0;font-size:76px;line-height:.9">CODEBREAKER</h1>' +
-      '<p class="typed"><span class="tn">Crack the code. Trust no one.</span><span class="th">&gt; breach the code</span></p><p style="margin:10px 0 0;color:var(--mut);font-size:15px;line-height:1.5">A code-cracking game for 2 to 6 phones.<br>One hides the secret. The others crack it.</p></div>' +
+      '<p class="typed"><span class="tn">Crack the code. Trust no one.</span><span class="th">&gt; breach the code</span><span class="tx">Guess what’s in the present.</span></p><p style="margin:10px 0 0;color:var(--mut);font-size:15px;line-height:1.5">A code-cracking game for 2 to 6 phones.<br>One hides the secret. The others crack it.</p></div>' +
       '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%;animation:rise .6s ease 1.25s both">' +
       ['Hide a code of 4 pegs', 'Crack it before the rows run out', 'Take turns hiding'].map(function (s, i) {
-        return '<div style="padding:14px 8px;border-radius:16px;background:rgba(255,255,255,.05);text-align:center"><div class="disp" style="font-size:22px;font-weight:800;color:var(--gold)">' + (i + 1) + '</div><div style="margin-top:6px;font-size:13px;line-height:1.35;color:#D4D4D8">' + s + '</div></div>';
+        return '<div style="padding:14px 8px;border-radius:16px;background:rgba(255,255,255,.05);text-align:center"><div class="disp" style="font-size:22px;font-weight:800;color:var(--gold)"><span class="tnh">' + (i + 1) + '</span><span class="tx">' + ['🎅', '🧝', '🎁'][i] + '</span></div><div style="margin-top:6px;font-size:13px;line-height:1.35;color:#D4D4D8">' + s + '</div></div>';
       }).join('') + '</div></div>' +
       '<div style="display:flex;flex-direction:column;gap:12px;animation:rise .6s ease 1.5s both">' + resume +
       '<button class="btn btn-p" data-a="host">Host a game</button><button class="btn btn-g" data-a="gojoin">Join a game</button>' +
-      '<div style="display:flex;align-items:center;gap:10px"><span class="lab" style="flex:none;width:52px">STYLE</span><div class="segs">' + ['noir', 'hacker'].map(function (v) { var on = localStyle() === v; return '<button class="seg' + (on ? ' on' : '') + '" data-a="localStyle" data-v="' + v + '" aria-pressed="' + on + '">' + (v === 'noir' ? 'Noir' : 'Hacker') + '</button>'; }).join('') + '</div></div>' +
+      '<div style="display:flex;align-items:center;gap:10px"><span class="lab" style="flex:none;width:52px">STYLE</span><div class="segs">' + ['noir', 'hacker', 'xmas'].map(function (v) { var on = localStyle() === v; return '<button class="seg' + (on ? ' on' : '') + '" data-a="localStyle" data-v="' + v + '" aria-pressed="' + on + '">' + STYLE_NAMES[v] + '</button>'; }).join('') + '</div></div>' +
       audioRow(52) +
       '<button class="linkbtn" data-a="rules">How to play</button></div></div>';
   }
@@ -1127,7 +1243,7 @@
       (host ? '<div style="display:flex;gap:8px"><button class="btn btn-g sm" data-a="toss">' + I.dice + 'Pick at random</button>' + (G.order.length < MAX_PLAYERS ? '<button class="btn btn-g sm" data-a="toLobby">' + I.plus + 'Add players</button>' : '') + '</div>' : '') + '</div>' +
       '<div style="border-radius:20px;padding:16px;background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);display:flex;flex-direction:column;gap:16px">' +
       '<div style="display:flex;align-items:center;justify-content:space-between"><div class="lab">SETTINGS</div><div style="font-size:12px;color:var(--mut2)">' + (host ? 'You choose' : nm('host') + ' chooses') + '</div></div>' +
-      line('Style', 'Everyone in this game sees the same style.', seg('style', ['noir', 'hacker'], ['Noir', 'Hacker'])) +
+      line('Style', 'Everyone in this game sees the same style.', seg('style', ['noir', 'hacker', 'xmas'], ['Noir', 'Hacker', 'Christmas'])) +
       line('Turns as Codemaker', 'Each player · ' + rounds + ' rounds in total', seg('turns', [1, 2, 3])) +
       line('Scoring', r.scoring === 'breaker' ? 'Codebreakers score: the fewer guesses, the more points. With ' + r.rows + ' rows, cracking it on guess 1 is worth ' + r.rows + ', on the last row 1, not cracked 0. The Codemaker scores nothing.' : 'As in the original board game: the Codemaker gets 1 point for every guess the Codebreakers need, +1 for a code that’s never cracked. Codebreakers score nothing.', seg('scoring', ['maker', 'breaker'], ['Codemaker scores', 'Codebreakers score'])) +
       (multi ? line('Codebreakers play on', r.mode === 'team' ? 'One shared board: Codebreakers take turns, one row each, and crack the code together.' : 'Their own board: everyone races to crack the same code.', seg('mode', ['own', 'team'], ['Own boards', 'One shared board'])) : '') +
@@ -1147,21 +1263,22 @@
       var size = 18 + ((i * 7) % 4) * 6;
       rain += '<div class="peg rain ' + COLORS[i % 6] + '" style="left:' + ((i * 53 + 17) % 92) + '%;width:' + size + 'px;height:' + size + 'px;animation-delay:' + (((i * 37) % 24) / 10) + 's;--r:' + ((i % 2 ? 1 : -1) * (120 + i * 25)) + 'deg"></div>';
     }
-    var makerCard = '<div class="wood" style="border-radius:20px;padding:16px;display:flex;align-items:center;gap:14px;animation:inL .55s cubic-bezier(.2,.8,.3,1.2) 3.6s both"><div class="peg ' + tok(maker) + '" style="width:44px;height:44px"></div><div style="flex:1;min-width:0"><div style="font-size:18px;font-weight:700">' + who(maker) + '</div><div style="font-size:14px;color:var(--wink);margin-top:2px">Hide' + (maker === me() ? '' : 's') + ' the code</div></div>' + roleChip(true) + '</div>';
+    var makerCard = '<div class="wood" style="border-radius:20px;padding:16px;display:flex;align-items:center;gap:14px;animation:inL .55s cubic-bezier(.2,.8,.3,1.2) 3.6s both"><div style="position:relative;flex:none"><div class="peg ' + tok(maker) + '" style="width:44px;height:44px"></div><span class="tx xbadge">🎅</span></div><div style="flex:1;min-width:0"><div style="font-size:18px;font-weight:700">' + who(maker) + '</div><div style="font-size:14px;color:var(--wink);margin-top:2px"><span class="tnh">Hide' + (maker === me() ? '' : 's') + ' the code</span><span class="tx">Wrap' + (maker === me() ? '' : 's') + ' the present</span></div></div>' + roleChip(true) + '</div>';
     var sub = R.mode === 'team' ? 'One shared board, taking turns: ' + brs.map(who).join(' → ') : G.rules.rows + ' rows' + (brs.length > 1 ? ', each on their own board' + (G.rules.finish === 'first' ? '. First to crack wins' : '') : ' to crack it');
-    var brCard = '<div class="wood" style="border-radius:20px;padding:16px;display:flex;align-items:center;gap:14px;animation:inR .55s cubic-bezier(.2,.8,.3,1.2) 3.8s both"><div style="display:flex">' + brs.map(function (p, i) { return '<div class="peg ' + tok(p) + '" style="width:' + (brs.length > 1 ? 34 : 44) + 'px;height:' + (brs.length > 1 ? 34 : 44) + 'px;' + (i ? 'margin-left:-10px;' : '') + 'box-shadow:0 0 0 3px #141418"></div>'; }).join('') + '</div><div style="flex:1;min-width:0"><div style="font-size:18px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + brs.map(who).join(', ') + '</div><div style="font-size:14px;color:var(--wink);margin-top:2px">' + sub + '</div></div>' + roleChip(false) + '</div>';
+    var brCard = '<div class="wood" style="border-radius:20px;padding:16px;display:flex;align-items:center;gap:14px;animation:inR .55s cubic-bezier(.2,.8,.3,1.2) 3.8s both"><div style="display:flex;position:relative;flex:none">' + brs.map(function (p, i) { return '<div class="peg ' + tok(p) + '" style="width:' + (brs.length > 1 ? 34 : 44) + 'px;height:' + (brs.length > 1 ? 34 : 44) + 'px;' + (i ? 'margin-left:-10px;' : '') + 'box-shadow:0 0 0 3px #141418"></div>'; }).join('') + '<span class="tx xbadge">🧝</span></div><div style="flex:1;min-width:0"><div style="font-size:18px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + brs.map(who).join(', ') + '</div><div style="font-size:14px;color:var(--wink);margin-top:2px">' + sub + '</div></div>' + roleChip(false) + '</div>';
     var title = R.n === 1 ? 'Let the<br>cracking begin' : (R.n === total ? 'Final<br>round' : 'A fresh<br>code');
+    var xtitle = R.n === 1 ? 'Let the<br>unwrapping begin' : (R.n === total ? 'The last<br>present' : 'A fresh<br>present');
     var next = G.makers[R.n];
     var scoreLine = scoringOf(G) === 'breaker' ? 'Codebreakers score: guess 1 is worth ' + G.rules.rows + ', the last row 1' : (maker === me() ? 'You score' : nm(maker) + ' scores') + ' 1 point for every guess';
     var swapLine = next ? 'Next round ' + (next === me() ? 'you make' : nm(next) + ' makes') + ' the code' : 'Last round: every point counts';
     var mk = esc((P(maker) && P(maker).name) || 'Player');
-    var lines = ['<span class="tn">CASE FILE #' + esc(G.code) + '</span><span class="th">&gt; connect ' + esc(G.code.toLowerCase()) + ' ... ok</span>', '<span class="tn">SUSPECT: ' + mk.toUpperCase() + '</span><span class="th">&gt; target: ' + mk.toLowerCase() + '</span>', '<span class="tn">ROUND ' + R.n + ' OF ' + total + '</span><span class="th">&gt; payload ' + R.n + '/' + total + ' armed</span>'];
+    var lines = ['<span class="tn">CASE FILE #' + esc(G.code) + '</span><span class="th">&gt; connect ' + esc(G.code.toLowerCase()) + ' ... ok</span><span class="tx">NORTH POLE · GIFT #' + esc(G.code) + '</span>', '<span class="tn">SUSPECT: ' + mk.toUpperCase() + '</span><span class="th">&gt; target: ' + mk.toLowerCase() + '</span><span class="tx">WRAPPED BY: ' + mk.toUpperCase() + '</span>', '<span class="tn">ROUND ' + R.n + ' OF ' + total + '</span><span class="th">&gt; payload ' + R.n + '/' + total + ' armed</span><span class="tx">ROUND ' + R.n + ' OF ' + total + ' · HO HO HO</span>'];
     var boot = '<div class="boot" aria-hidden="true">' + lines.map(function (l, i) { return '<div class="bl" style="animation-delay:' + (0.15 + i * 0.75).toFixed(2) + 's">' + l + '</div>'; }).join('') + '</div>';
     return '<div class="scr" data-k="intro' + gk() + '" style="padding-bottom:calc(24px + env(safe-area-inset-bottom))">' + boot +
       '<div style="position:absolute;inset:0;pointer-events:none;overflow:hidden" aria-hidden="true">' + rain + '</div>' +
       '<div style="position:absolute;left:0;right:0;top:28%;display:flex;justify-content:center;animation:out .45s ease 3s forwards" aria-hidden="true"><div class="wood" style="position:relative;width:220px;height:220px;border-radius:50%;display:flex;align-items:center;justify-content:center"><div class="dialring"></div><div class="dialmark"></div><div class="cdn disp" style="animation-delay:0s">3</div><div class="cdn disp" style="animation-delay:1s">2</div><div class="cdn disp" style="animation-delay:2s">1</div></div></div>' +
       '<div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:16px;position:relative;z-index:1">' +
-      '<div style="text-align:center;animation:rise .5s ease 3.25s both"><div style="font:700 13px Inter,sans-serif;letter-spacing:.2em;color:var(--gold)">ROUND ' + R.n + ' OF ' + total + '</div><div class="disp" style="font-size:44px;font-weight:800;line-height:1.05;margin-top:10px">' + title + '</div></div>' +
+      '<div style="text-align:center;animation:rise .5s ease 3.25s both"><div style="font:700 13px Inter,sans-serif;letter-spacing:.2em;color:var(--gold)">ROUND ' + R.n + ' OF ' + total + '</div><div class="disp" style="font-size:44px;font-weight:800;line-height:1.05;margin-top:10px"><span class="tnh">' + title + '</span><span class="tx">' + xtitle + '</span></div></div>' +
       makerCard + brCard +
       '<div style="display:flex;flex-direction:column;align-items:center;gap:6px;font-size:14px;color:var(--mut);text-align:center;animation:rise .5s ease 4.05s both"><div style="color:#E4E4E7">' + scoreLine + '</div><div style="display:flex;align-items:center;gap:8px"><span style="color:var(--gold);display:flex">' + I.swap + '</span>' + swapLine + '</div></div></div>' +
       '<div style="animation:rise .5s ease 4.3s both;position:relative;z-index:1"><button class="btn btn-p" data-a="introDone">To the board</button></div></div>';
@@ -1177,7 +1294,7 @@
     var used = function (c) { return !G.rules.repeats && R.secret.indexOf(c) >= 0; };
     return '<div class="scr" data-k="makerset' + gk() + '">' + gameHdr('Round ' + R.n + '/' + totalRounds() + ' ' + roleChip(true)) + connBanner() +
       '<div><h1 class="disp t">Set your secret code</h1><p class="sub">Tap a colour to drop it into the next position. Tap a placed peg to take it back out.</p></div>' +
-      '<div class="wood" style="border-radius:24px;padding:0 0 18px;overflow:hidden"><div class="tape" style="height:46px;display:flex;align-items:center;justify-content:center"><span class="tag">' + I.eyeoff + '<span class="tn">CLASSIFIED · BEHIND THE SHIELD</span><span class="th">ENCRYPTED · BEHIND THE FIREWALL</span></span></div>' +
+      '<div class="wood" style="border-radius:24px;padding:0 0 18px;overflow:hidden"><div class="tape" style="height:46px;display:flex;align-items:center;justify-content:center"><span class="tag">' + I.eyeoff + '<span class="tn">CLASSIFIED · BEHIND THE SHIELD</span><span class="th">ENCRYPTED · BEHIND THE FIREWALL</span><span class="tx">GIFT-WRAPPED · NO PEEKING</span></span></div>' +
       '<div style="display:flex;justify-content:center;gap:16px;padding:20px 0 6px">' + slots + '</div><div style="display:flex;justify-content:center;gap:16px">' + labels + '</div></div>' +
       '<div style="display:flex;flex-direction:column;gap:10px"><div style="display:flex;justify-content:space-between;align-items:baseline"><div class="lab">PEGS</div><div style="font-size:12px;color:var(--dim)">' + (G.rules.repeats ? 'Repeat colours allowed' : 'Each colour once') + '</div></div>' +
       trayHtml({ action: 'secret', label: 'Drop', disabled: function (c) { return used(c) || next < 0; } }) + '</div>' +
@@ -1353,16 +1470,16 @@
     var penLine = res.penalty ? '<div class="banner warn">' + I.warn + '<div class="grow">' + (maker === me() ? 'You' : nm(maker)) + ' corrected wrong scores this round (' + fmt(-res.penalty) + ')</div></div>' : '';
     var net = res.makerPts - (res.penalty || 0);
     var anyCracked = ids.some(function (p) { return res.results[p].cracked; });
-    var makerCard = '<div class="card" style="border-radius:18px;padding:14px 16px"><div class="peg ' + tok(maker) + '" style="width:32px;height:32px"></div><div style="flex:1"><div style="font-size:16px;font-weight:700">' + (maker === me() ? 'You earn ' : nm(maker) + ' earns ') + pts(net) + '</div><div style="font-size:13px;color:var(--mut);margin-top:2px">' + (res.firstWin ? 'One per guess the winner needed' : 'One per guess used, +1 for each board that never cracked it') + (res.penalty ? ', ' + fmt(-res.penalty) + ' for wrong scores' : '') + '</div></div><div class="brass disp" style="width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;animation:badge .5s cubic-bezier(.3,.7,.4,1.3) 2.4s both">' + (net >= 0 ? '+' : '') + fmt(net) + '</div></div>';
+    var makerCard = '<div class="card" style="border-radius:18px;padding:14px 16px"><div class="peg ' + tok(maker) + '" style="width:32px;height:32px"></div><div style="flex:1"><div style="font-size:16px;font-weight:700">' + (maker === me() ? 'You earn ' : nm(maker) + ' earns ') + pts(net) + '</div><div style="font-size:13px;color:var(--mut);margin-top:2px">' + (res.firstWin ? 'One per guess the winner needed' : 'One per guess used, +1 for each board that never cracked it') + (res.penalty ? ', ' + fmt(-res.penalty) + ' for wrong scores' : '') + '</div></div><div class="brass disp num" style="width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;animation:badge .5s cubic-bezier(.3,.7,.4,1.3) 2.4s both">' + (net >= 0 ? '+' : '') + fmt(net) + '</div></div>';
     var breakerCard = '<div class="card" style="border-radius:18px;padding:14px 16px"><div class="peg ' + tok(maker) + '" style="width:32px;height:32px"></div><div style="flex:1"><div style="font-size:16px;font-weight:700">Codebreakers score</div><div style="font-size:13px;color:var(--mut);margin-top:2px">Cracked on guess 1 = ' + pts(G.rules.rows) + ', on the last row 1, not cracked 0. ' + (maker === me() ? 'You' : nm(maker)) + ' scored nothing' + (res.penalty ? ' and lost ' + pts(res.penalty) + ' for wrong scores' : '') + '.</div></div></div>';
-    var stamp = '<div class="stamp' + (anyCracked ? '' : ' gold') + '" style="position:relative;display:inline-block;margin-top:12px;font-size:26px;animation-delay:2.1s">' + (anyCracked ? '<span class="tn">Cracked</span><span class="th">Access granted</span>' : '<span class="tn">Unbroken</span><span class="th">Access denied</span>') + '</div>';
+    var stamp = '<div class="stamp' + (anyCracked ? '' : ' gold') + '" style="position:relative;display:inline-block;margin-top:12px;font-size:26px;animation-delay:2.1s">' + (anyCracked ? '<span class="tn">Cracked</span><span class="th">Access granted</span><span class="tx">Unwrapped!</span>' : '<span class="tn">Unbroken</span><span class="th">Access denied</span><span class="tx">Still wrapped</span>') + '</div>';
     var fx = '<div class="fx fx-flash" style="animation-delay:1.3s"></div><div class="fx fx-alarm' + (anyCracked ? '' : ' deny') + '"></div><div class="fx fx-edge' + (anyCracked ? '' : ' deny') + '"></div>';
     return '<div class="scr shake" data-k="reveal' + gk() + '" style="gap:14px">' + fx +
       '<div class="hdr"><span class="hl">Round ' + R.n + '/' + total + ' · finished</span>' + scorePill() + '</div>' + connBanner() +
       '<div class="wood" style="border-radius:24px;padding:0 14px 10px;overflow:hidden;display:flex;flex-direction:column;gap:2px;--hs:28px">' +
       '<div style="position:relative;margin:0 -14px 8px;height:96px;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;gap:18px">' +
       '<div style="position:absolute;left:50%;top:50%;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:3px solid rgba(253,224,71,.7);animation:burst .9s ease-out 1.1s both"></div>' + code +
-      '<div class="tape revealshield" style="position:absolute;inset:10px;border-radius:14px;display:flex;align-items:center;justify-content:center"><span class="tag">' + I.lock + '<span class="tn">CLASSIFIED</span><span class="th">ENCRYPTED</span></span></div></div>' + rows + '</div>' +
+      '<div class="tape revealshield" style="position:absolute;inset:10px;border-radius:14px;display:flex;align-items:center;justify-content:center"><span class="tag">' + I.lock + '<span class="tn">CLASSIFIED</span><span class="th">ENCRYPTED</span><span class="tx">NO PEEKING</span></span></div></div>' + rows + '</div>' +
       '<div style="text-align:center;animation:rise .5s ease 1.6s both"><div class="disp" style="font-size:38px;font-weight:800;line-height:1.05">' + head + '</div><p style="margin:8px 0 0;font-size:15px;color:var(--mut)">' + sub + '</p>' + stamp + '</div>' +
       '<div style="display:flex;flex-direction:column;gap:8px;animation:rise .5s ease 2s both">' +
       (res.scoring === 'breaker' ? breakerCard : makerCard) +
@@ -1383,11 +1500,11 @@
       var d = delta(p);
       return '<div style="display:flex;align-items:center;gap:10px;min-height:40px' + (i ? ';border-top:1px solid rgba(255,255,255,.06)' : '') + '"><div style="width:18px;font:700 13px Inter,sans-serif;color:var(--mut)">' + (i + 1) + '</div><div class="peg ' + tok(p) + '" style="width:22px;height:22px"></div><div style="flex:1;font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + who(p) + '</div>' +
         (d ? '<div class="' + (d > 0 ? 'brass' : '') + '" style="padding:3px 7px;border-radius:999px;font:800 12px Inter,sans-serif;' + (d > 0 ? '' : 'background:rgba(248,113,113,.15);color:#FCA5A5;') + 'animation:badge .45s ease 2.4s both">' + (d > 0 ? '+' : '') + fmt(d) + '</div>' : '') +
-        '<div class="disp" style="font-size:22px;font-weight:800;min-width:30px;text-align:right">' + fmt(G.scores[p]) + '</div></div>';
+        '<div class="disp num" style="font-size:22px;font-weight:800;min-width:30px;text-align:right">' + fmt(G.scores[p]) + '</div></div>';
     }).join('');
     var meReady = G.nextReady[me()], readyCount = G.order.filter(function (p) { return G.nextReady[p]; }).length;
     var btn = meReady ? '<button class="btn btn-g" disabled>Waiting for the others ' + dots + '</button>' : '<button class="btn btn-p" data-a="nextReady">I’m ready</button>';
-    var face = function (p, label) { return '<div style="display:flex;align-items:center;gap:14px;height:100%;padding:0 18px"><div class="peg ' + tok(p) + '" style="width:52px;height:52px"></div><div style="flex:1;min-width:0"><div style="font:700 11px Inter,sans-serif;letter-spacing:.14em;color:var(--mut)">' + label + '</div><div class="disp" style="font-size:24px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + who(p) + '</div></div><span class="chip brass">CODEMAKER</span></div>'; };
+    var face = function (p, label) { return '<div style="display:flex;align-items:center;gap:14px;height:100%;padding:0 18px"><div style="position:relative;flex:none"><div class="peg ' + tok(p) + '" style="width:52px;height:52px"></div><span class="tx xbadge">🎅</span></div><div style="flex:1;min-width:0"><div style="font:700 11px Inter,sans-serif;letter-spacing:.14em;color:var(--mut)">' + label + '</div><div class="disp" style="font-size:24px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + who(p) + '</div></div><span class="chip brass"><span class="tx">🎅</span>CODEMAKER</span></div>'; };
     return '<div class="scr" data-k="between' + gk() + '" style="gap:16px">' + connBanner() +
       '<div style="text-align:center;padding-top:10px;animation:rise .4s ease both"><div style="font:700 13px Inter,sans-serif;letter-spacing:.2em;color:var(--gold)">ROUND ' + R.n + ' COMPLETE</div><div class="disp" style="font-size:30px;font-weight:800;margin-top:8px">Roles flip</div></div>' +
       '<div class="flip"><div class="face ff wood">' + face(maker, 'ROUND ' + R.n) + '</div><div class="face fb wood" style="box-shadow:0 0 0 2px var(--gold),0 16px 36px rgba(0,0,0,.5)">' + face(nextMaker, 'ROUND ' + (R.n + 1)) + '</div></div>' +
@@ -1406,20 +1523,20 @@
     var title = winners.length > 1 ? 'It’s a tie' : (winners[0] === me() ? 'You win!' : nm(winners[0]) + ' wins');
     var ranking = sorted.map(function (p, i) {
       var win = (G.scores[p] || 0) === top;
-      return '<div style="display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:16px;' + (win ? 'background:rgba(var(--goldrgb),.1);box-shadow:inset 0 0 0 1.5px rgba(var(--goldrgb),.55)' : 'background:rgba(255,255,255,.05)') + '"><div class="disp" style="width:20px;font-size:18px;font-weight:800;color:' + (win ? 'var(--gold)' : 'var(--mut)') + '">' + (i + 1) + '</div><div class="peg ' + tok(p) + '" style="width:28px;height:28px"></div><div style="flex:1;font-size:16px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + who(p) + '</div><div class="disp" style="font-size:26px;font-weight:800">' + fmt(G.scores[p]) + '</div></div>';
+      return '<div style="display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:16px;' + (win ? 'background:rgba(var(--goldrgb),.1);box-shadow:inset 0 0 0 1.5px rgba(var(--goldrgb),.55)' : 'background:rgba(255,255,255,.05)') + '"><div class="disp num" style="width:20px;font-size:18px;font-weight:800;color:' + (win ? 'var(--gold)' : 'var(--mut)') + '">' + (i + 1) + '</div><div class="peg ' + tok(p) + '" style="width:28px;height:28px"></div><div style="flex:1;font-size:16px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + who(p) + '</div><div class="disp num" style="font-size:26px;font-weight:800">' + fmt(G.scores[p]) + '</div></div>';
     }).join('');
     var rounds = G.history.map(function (h, i) {
       var bk = h.scoring === 'breaker';
       var parts = Object.keys(h.results).map(function (id) { var x = h.results[id]; return esc(id === me() ? 'You' : x.name) + ' ' + (x.cracked ? x.used + (bk ? ' (+' + x.pts + ')' : '') : '✗'); }).join(' · ');
       var net = h.makerPts - (h.penalty || 0);
-      return '<div style="display:flex;align-items:center;gap:12px;min-height:52px;' + (i < G.history.length - 1 ? 'border-bottom:1px solid rgba(255,255,255,.06)' : '') + '"><div class="disp" style="width:22px;font-size:16px;font-weight:800;color:var(--gold2)">' + h.n + '</div><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600">' + (h.maker === me() ? 'You' : esc(h.makerName)) + ' hid the code</div><div style="font-size:12px;color:var(--mut);margin-top:2px">' + parts + (h.penalty ? ' · ' + fmt(-h.penalty) + ' wrong scores' : '') + '</div></div><div style="font:700 14px Inter,sans-serif">' + (bk && !net ? '' : (net >= 0 ? '+' : '') + fmt(net)) + '</div></div>';
+      return '<div style="display:flex;align-items:center;gap:12px;min-height:52px;' + (i < G.history.length - 1 ? 'border-bottom:1px solid rgba(255,255,255,.06)' : '') + '"><div class="disp num" style="width:22px;font-size:16px;font-weight:800;color:var(--gold2)">' + h.n + '</div><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600">' + (h.maker === me() ? 'You' : esc(h.makerName)) + ' hid the code</div><div style="font-size:12px;color:var(--mut);margin-top:2px">' + parts + (h.penalty ? ' · ' + fmt(-h.penalty) + ' wrong scores' : '') + '</div></div><div style="font:700 14px Inter,sans-serif">' + (bk && !net ? '' : (net >= 0 ? '+' : '') + fmt(net)) + '</div></div>';
     }).join('');
     var hostBtns = L.role === 'host' ? '<button class="btn btn-p" data-a="rematch">Play again</button>' : '<div style="text-align:center;font-size:14px;color:var(--mut)">' + nm('host') + ' can start a new game</div>';
-    return '<div class="scr" data-k="final' + G.game + '" style="gap:16px">' + '<div class="fx fx-flash" style="animation-delay:.25s"></div><div class="fx fx-flash" style="animation-delay:.9s"></div><div class="fx fx-spot"></div>' +
+    return '<div class="scr" data-k="final' + G.game + '" style="gap:16px">' + '<div class="fx fx-flash" style="animation-delay:.25s"></div><div class="fx fx-flash" style="animation-delay:.9s"></div><div class="fx fx-spot"></div>' + '<div class="xdecor" aria-hidden="true"><div class="wsleigh">' + SLEIGH + '</div><div class="xground"><span class="xe tree">🎄</span><span class="xe gift">🎁</span><span class="xe elf">🧝</span><span class="xe snowman">⛄</span></div></div>' +
       '<div style="position:absolute;inset:0;pointer-events:none;opacity:.85;overflow:hidden" aria-hidden="true">' + conf + '</div>' + connBanner() +
       '<div class="hdr" style="justify-content:center;position:relative"><span class="hl">Game over · ' + G.history.length + ' rounds</span></div>' +
-      '<div style="display:flex;flex-direction:column;align-items:center;gap:12px;position:relative;animation:rise .5s ease .2s both"><div style="position:relative"><div class="peg ' + (winners.length === 1 ? tok(winners[0]) : 'pearl') + '" style="width:88px;height:88px"></div><div class="brass" style="position:absolute;top:-10px;right:-14px;width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;animation:crown .5s cubic-bezier(.3,.7,.4,1.3) .7s both">' + I.crown + '</div></div>' +
-      '<h1 class="disp" style="margin:0;font-size:56px;line-height:.95;text-align:center">' + title + '</h1><div class="stamp" style="position:relative;animation-delay:1.3s;font-size:24px"><span class="tn">Case closed</span><span class="th">Session terminated</span></div></div>' +
+      '<div style="display:flex;flex-direction:column;align-items:center;gap:12px;position:relative;animation:rise .5s ease .2s both"><div style="position:relative"><div class="peg ' + (winners.length === 1 ? tok(winners[0]) : 'pearl') + '" style="width:88px;height:88px"></div><div class="brass" style="position:absolute;top:-10px;right:-14px;width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;animation:crown .5s cubic-bezier(.3,.7,.4,1.3) .7s both"><span class="tnh">' + I.crown + '</span><span class="tx" style="font-size:24px;line-height:1">⭐</span></div></div>' +
+      '<h1 class="disp" style="margin:0;font-size:56px;line-height:.95;text-align:center">' + title + '</h1><div class="stamp" style="position:relative;animation-delay:1.3s;font-size:24px"><span class="tn">Case closed</span><span class="th">Session terminated</span><span class="tx">Merry Christmas!</span></div></div>' +
       '<div style="display:flex;flex-direction:column;gap:8px;position:relative;animation:rise .5s ease .5s both">' + ranking + '</div>' +
       '<div class="wood" style="border-radius:20px;padding:4px 16px;position:relative;animation:rise .5s ease .8s both">' + rounds + '</div>' +
       '<div class="bottom" style="flex-direction:column;position:relative;animation:rise .5s ease 1.1s both">' + hostBtns + '<button class="btn btn-g" data-a="leave">Leave game</button></div></div>';
@@ -1636,7 +1753,7 @@
     rules: function () { L.sheet = 'rules'; render(); },
     music: function (d) { SFX.setMusic(d.v === 'on'); render(); },
     sound: function (d) { SFX.set(d.v === 'on'); render(); if (d.v === 'on') setTimeout(function () { SFX.play('peg'); }, 60); },
-    localStyle: function (d) { store.set(LS.style, d.v === 'hacker' ? 'hacker' : 'noir'); render(); },
+    localStyle: function (d) { store.set(LS.style, STYLE_NAMES[d.v] ? d.v : 'noir'); render(); },
     invite: function () { L.sheet = 'invite'; render(); },
     closeSheet: function () { L.sheet = null; render(); },
     tipOk: function (d) { var t = store.get(LS.tips) || {}; t.seen = t.seen || {}; t.seen[d.t] = true; store.set(LS.tips, t); render(); },
@@ -1736,12 +1853,12 @@
 
   // ---------- opening titles: once per launch. The tap that ends them is also what lets a phone play sound. ----------
   function splash() {
-    var hk = localStyle() === 'hacker', el = document.createElement('div');
-    document.documentElement.setAttribute('data-theme', localStyle());
+    var st = localStyle(), hk = st === 'hacker', xm = st === 'xmas', el = document.createElement('div');
+    document.documentElement.setAttribute('data-theme', st);
     el.id = 'splash'; el.className = 'splash';
     el.setAttribute('role', 'button'); el.setAttribute('tabindex', '0'); el.setAttribute('aria-label', 'Codebreaker. Tap to enter');
     var word = 'CODEBREAKER'.split('').map(function (ch, i) { return '<span style="--i:' + i + '">' + ch + '</span>'; }).join('');
-    var pegs = ['ruby', 'amber', 'jade', 'cobalt'].map(function (c, i) { return '<div class="hole"><div class="peg ' + c + '" style="animation-delay:' + (2.15 + i * 0.16).toFixed(2) + 's"></div></div>'; }).join('');
+    var pegs = ['ruby', 'amber', 'jade', 'cobalt'].map(function (c, i) { return '<div class="hole"><div class="peg ' + c + '" style="--pd:' + (2.15 + i * 0.16).toFixed(2) + 's"></div></div>'; }).join('');
     var body;
     if (hk) {
       var cols = '';
@@ -1752,11 +1869,15 @@
       }
       var boot = ['&gt; bios 6.6 · memory check ... ok', '&gt; mount /dev/pegs ... ok', '&gt; cipher matrix <b class="bar"></b> 100%', '&gt; firewall ... <em>ACCESS GRANTED</em>'];
       body = '<div class="mrain" aria-hidden="true">' + cols + '</div><div class="grid3d" aria-hidden="true"><i></i></div><div class="sboot" aria-hidden="true">' + boot.map(function (l, i) { return '<div class="sbl" style="animation-delay:' + (0.1 + i * 0.42).toFixed(2) + 's">' + l + '</div>'; }).join('') + '</div>';
+    } else if (xm) {
+      var hill = [['🎄', 'h1'], ['🎄', 'h2'], ['🎁', 'h3'], ['🎁', 'h4'], ['🎅', 'h5'], ['🧝', 'h6'], ['🧝', 'h7'], ['⛄', 'h8']];
+      body = '<div class="xstars" aria-hidden="true"></div><div class="xmoon" aria-hidden="true"></div><div class="xsleigh" aria-hidden="true">' + SLEIGH + '</div><div class="xsnow" aria-hidden="true"></div>' +
+        '<div class="xhills" aria-hidden="true">' + hill.map(function (x) { return '<span class="xh ' + x[1] + '">' + x[0] + '</span>'; }).join('') + '</div>';
     } else {
       body = '<div class="srain" aria-hidden="true"></div><div class="sbeam" aria-hidden="true"></div><div class="sbeam b2" aria-hidden="true"></div><div class="sflash" aria-hidden="true"></div>';
     }
-    el.innerHTML = body + '<div class="stitle"><div class="sword disp">' + word + '</div><div class="stag"><span>' + (hk ? '&gt; breach the code_' : 'Crack the code. Trust no one.') + '</span></div><div class="spegs">' + pegs + '</div></div>' +
-      '<div class="senter">' + (hk ? '[ tap to enter ]' : 'Tap to enter') + '</div>';
+    el.innerHTML = body + '<div class="stitle"><div class="sword disp">' + word + '</div><div class="stag"><span>' + (hk ? '&gt; breach the code_' : (xm ? 'Guess what’s in the present' : 'Crack the code. Trust no one.')) + '</span></div><div class="spegs">' + pegs + '</div></div>' +
+      '<div class="senter">' + (hk ? '[ tap to enter ]' : (xm ? 'Tap to unwrap 🎁' : 'Tap to enter')) + '</div>';
     document.body.appendChild(el);
     if (hk) {
       // the title decrypts itself, left to right

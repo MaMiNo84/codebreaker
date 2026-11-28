@@ -20,8 +20,8 @@ Deploy: `bun build.ts`, then copy `dist/codebreaker/index.html` to the `gh-pages
 
 Scoring (a setting): "Codemaker scores" is the original board-game rule (1 point per guess the Codebreakers need, +1 for a code that is never cracked). "Codebreakers score" gives a Codebreaker who cracks the code rows − guesses + 1 points (on a shared board, every Codebreaker on the team gets them). Either way, hints cost the asker and corrected scores cost the Codemaker.
 
-Styles: Noir (default) and Hacker. The host picks one in Settings; the welcome screen has a local switch.
+Styles: Noir (default), Hacker and Christmas. The host picks one in Settings; the welcome screen has a local switch. Christmas has snow, fairy lights, Santa's sleigh across the moon, elves and presents, baubles for pegs and stars for key pegs, and a music-box medley of three public-domain carols (Jingle Bells, We Wish You a Merry Christmas, Deck the Halls).
 
-Audio is synthesised in the page with Web Audio, no sound files: effects for every move, plus a music loop per style (a noir jazz trio, a hacker synthwave track). Effects and Music switch on and off separately on the welcome screen and in How to play. The opening titles end on a tap, because phones only allow sound after one. On an iPhone the ring/silent switch mutes it.
+Audio is synthesised in the page with Web Audio, no sound files: effects for every move, plus a music loop per style (a noir jazz trio, a hacker synthwave track, a Christmas carol medley). Effects and Music switch on and off separately on the welcome screen and in How to play. The opening titles end on a tap, because phones only allow sound after one. On an iPhone the ring/silent switch mutes it.
 
 The tests tap the opening titles away (`#splash`) before playing.
