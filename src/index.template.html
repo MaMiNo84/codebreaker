@@ -130,7 +130,7 @@ a.btn-g,a.btn-g:visited{color:var(--ink)}
 .qr{padding:10px;border-radius:14px;background:#FFFFFF;width:168px;height:168px}
 .hole.hr{box-shadow:inset 0 2px 5px rgba(0,0,0,.9),0 0 0 2px #4ADE80}
 .hole.he{box-shadow:inset 0 2px 5px rgba(0,0,0,.9),0 0 0 2px #FBBF24}
-.rn.fx{color:#FBBF24;opacity:1;font-weight:800}
+.rn.corr{color:#FBBF24;opacity:1;font-weight:800}
 .flip{position:relative;height:104px;animation:rise .4s ease .2s both}
 .face{position:absolute;inset:0;border-radius:22px}
 .face.ff{animation:flipout .42s cubic-bezier(.55,0,1,.45) 1.1s both}
@@ -509,6 +509,9 @@ html[data-theme="hacker"],html[data-theme="hacker"] body{background:#010302}
 [data-theme="hacker"] .senter{font:400 22px 'VT323',monospace;letter-spacing:.14em;color:#00FF7F;text-shadow:0 0 10px rgba(0,255,127,.7);animation:fade .2s steps(2) 3s forwards,blink 1s step-end 3.3s infinite}
 [data-theme="hacker"] .splash.out{animation:glitchout .55s steps(6,end) forwards}
 @keyframes glitchout{0%{clip-path:inset(0 0 0 0);transform:none;opacity:1}20%{clip-path:inset(10% 0 50% 0);transform:translateX(-12px);filter:hue-rotate(60deg)}40%{clip-path:inset(55% 0 12% 0);transform:translateX(14px)}60%{clip-path:inset(30% 0 40% 0);transform:translateX(-6px);opacity:.8}80%{clip-path:inset(48% 0 48% 0);transform:scaleY(.2);opacity:.6}100%{clip-path:inset(50% 0 50% 0);opacity:0}}
+.stake{margin-top:3px;font-size:12px;color:var(--gold2);opacity:.9}
+.hole.sealed{animation:sealed 1.6s ease-in-out infinite}
+@keyframes sealed{0%,100%{opacity:.45}50%{opacity:1}}
 </style>
 </head>
 <body>

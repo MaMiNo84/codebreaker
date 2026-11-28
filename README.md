@@ -6,6 +6,7 @@ Code-breaking game for 2 to 6 phones. One HTML file, no app, no server of your o
 - `src/app.js` — game rules, networking and screens. `src/index.template.html` — styles and page shell.
 - `build.ts` — `bun install && bun build.ts` rebuilds `dist/codebreaker/index.html`.
 - `test/first-to-crack.cjs` — three phones, own boards, "first to crack" ends the round.
+- `test/breaker-scoring.cjs` — three phones on one shared board with "Scoring: Codebreakers score"; checks both Codebreakers get rows − guesses + 1.
 - `test/e2e-v3.cjs` — three simulated phones play a race game with hints and the wrong-score penalty, then a shared-board rematch (needs a local PeerJS server and the dist folder served on :8080; see the top of the file).
 
 How it connects: the host phone keeps the game state. The phones find each other through the free public PeerJS
@@ -16,6 +17,8 @@ For testing against your own PeerJS server, add `?peerhost=HOST&peerport=PORT&pe
 Live: https://mamino84.github.io/codebreaker/ (the `gh-pages` branch of MaMiNo84/codebreaker holds the built index.html).
 
 Deploy: `bun build.ts`, then copy `dist/codebreaker/index.html` to the `gh-pages` branch (that branch holds only the built page).
+
+Scoring (a setting): "Codemaker scores" is the original board-game rule (1 point per guess the Codebreakers need, +1 for a code that is never cracked). "Codebreakers score" gives a Codebreaker who cracks the code rows − guesses + 1 points (on a shared board, every Codebreaker on the team gets them). Either way, hints cost the asker and corrected scores cost the Codemaker.
 
 Styles: Noir (default) and Hacker. The host picks one in Settings; the welcome screen has a local switch.
 
