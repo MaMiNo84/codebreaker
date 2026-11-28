@@ -1,0 +1,1446 @@
+(function () {
+  'use strict';
+
+  // ---------- constants ----------
+  var COLORS = ['ruby', 'amber', 'jade', 'cobalt', 'plum', 'pearl'];
+  var CN = { ruby: 'Ruby', amber: 'Amber', jade: 'Jade', cobalt: 'Cobalt', plum: 'Plum', pearl: 'Pearl' };
+  var ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  var PREFIX = 'codebreaker-v3-';
+  var MAX_PLAYERS = 6;
+  var LS = { host: 'codebreaker.host.v3', guest: 'codebreaker.guest.v3', profile: 'codebreaker.profile.v1', tips: 'codebreaker.tips.v2', style: 'codebreaker.style.v1' };
+  var app = document.getElementById('app');
+
+  var store = {
+    get: function (k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+    del: function (k) { try { localStorage.removeItem(k); } catch (e) {} }
+  };
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function randInt(n) { var a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; }
+  function randCode() { var s = ''; for (var i = 0; i < 4; i++) s += ALPH[randInt(ALPH.length)]; return s; }
+  function randToken() { var a = new Uint8Array(12); crypto.getRandomValues(a); return Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
+  function cleanCode(s) { return String(s || '').toUpperCase().split('').filter(function (ch) { return ALPH.indexOf(ch) >= 0; }).join('').slice(0, 4); }
+  function cleanName(s) { return String(s || '').replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 14); }
+  function okColor(c) { return COLORS.indexOf(c) >= 0; }
+  function okIdx(i) { return typeof i === 'number' && i >= 0 && i < 4 && Math.floor(i) === i; }
+  function count(arr, v) { return arr.filter(function (x) { return x === v; }).length; }
+  function fmt(n) { n = n || 0; return n < 0 ? '−' + (-n) : String(n); }
+  function pts(n) { return n + ' point' + (n === 1 ? '' : 's'); }
+  function peerOpts() {
+    var q = new URLSearchParams(location.search), o = { debug: 0 };
+    if (q.get('peerhost')) { o.host = q.get('peerhost'); o.port = +(q.get('peerport') || 9000); o.path = q.get('peerpath') || '/'; o.secure = q.get('peersecure') === '1'; }
+    return o;
+  }
+  function localStyle() { var v = store.get(LS.style); return v === 'hacker' ? 'hacker' : 'noir'; }
+  function joinUrl(code) { return location.origin + location.pathname + location.search + '#t=' + code; }
+
+  // ---------- shared round helpers (host rules and every phone's screens) ----------
+  function boardIdFor(R, pid) {
+    if (!R) return null;
+    if (R.mode === 'team') return R.crackers.indexOf(pid) >= 0 ? 'team' : null;
+    return R.boards[pid] ? pid : null;
+  }
+  function turnPid(R, bid) {
+    if (bid !== 'team') return bid;
+    var b = R.boards.team;
+    return R.crackers.length ? R.crackers[b.turn % R.crackers.length] : null;
+  }
+
+  // ---------- game rules (run on the host phone only) ----------
+  function newGame(code, prof) {
+    var tok = okColor(prof && prof.token) ? prof.token : 'jade';
+    return {
+      v: 3, code: code, game: 0, seq: 0, tick: 0, phase: 'lobby',
+      players: { host: { name: cleanName(prof && prof.name), token: tok, ready: false, connected: true, id: null } },
+      order: ['host'],
+      rules: { turns: 2, mode: 'own', finish: 'all', rows: 10, repeats: true, check: 'each', penalty: 1, hints: 2, hintCost: 1, style: localStyle() },
+      firstMaker: 'host', agreed: {}, scores: {}, history: [], makers: [], round: null, nextReady: {},
+      hintLog: {}, notices: []
+    };
+  }
+  function freeToken(G) {
+    for (var i = 0; i < COLORS.length; i++) {
+      var c = COLORS[i];
+      if (!G.order.some(function (p) { return G.players[p].token === c; })) return c;
+    }
+    return COLORS[0];
+  }
+  function addPlayer(G, id) {
+    var pid = 'g' + (++G.seq);
+    G.players[pid] = { name: '', token: freeToken(G), ready: false, connected: true, id: id };
+    G.order.push(pid);
+    return pid;
+  }
+  function notice(G, text) { G.notices.push({ id: ++G.tick, text: text }); G.notices = G.notices.slice(-6); }
+  function removePlayer(G, pid) {
+    if (pid === 'host' || !G.players[pid]) return false;
+    var R = G.round;
+    delete G.players[pid];
+    G.order = G.order.filter(function (p) { return p !== pid; });
+    delete G.agreed[pid]; delete G.nextReady[pid]; delete G.scores[pid];
+    if (G.firstMaker === pid) G.firstMaker = 'host';
+    if (R) {
+      var n = R.n;
+      G.makers = G.makers.filter(function (m, i) { return i < n || m !== pid; });
+      var ci = R.crackers.indexOf(pid);
+      if (ci >= 0) {
+        if (R.mode === 'team') {
+          var b = R.boards.team, cur = b.turn % R.crackers.length;
+          R.crackers.splice(ci, 1);
+          b.turn = ci < cur ? cur - 1 : cur;
+          if (!R.crackers.length && G.phase === 'play') { b.state = 'done'; b.cracked = false; }
+          else if (b.state === 'guessing' && ci === cur) { b.cur = [null, null, null, null]; b.log = []; }
+          if (R.crackers.length) b.turn = b.turn % R.crackers.length;
+        } else {
+          R.crackers.splice(ci, 1);
+          delete R.boards[pid];
+        }
+      }
+    }
+    checkRoundEnd(G);
+    checkNextReady(G);
+    return true;
+  }
+  function lobbyReady(G) { return G.order.length >= 2 && G.order.every(function (p) { var x = G.players[p]; return x.connected && x.ready && x.name; }); }
+  function sidesReady(G) { return G.order.length >= 2 && G.order.every(function (p) { return p === 'host' || (G.players[p].connected && G.agreed[p]); }); }
+  function emptyBoard() { return { guesses: [], cur: [null, null, null, null], keys: [], state: 'guessing', log: [], check: 0, q: 0, cracked: false, turn: 0 }; }
+  function startGame(G) {
+    var len = G.order.length, idx = Math.max(0, G.order.indexOf(G.firstMaker));
+    G.makers = [];
+    for (var t = 0; t < G.rules.turns; t++) for (var k = 0; k < len; k++) G.makers.push(G.order[(idx + k) % len]);
+    G.scores = {}; G.order.forEach(function (p) { G.scores[p] = 0; });
+    G.history = []; G.hintLog = {}; G.notices = []; G.game = (G.game || 0) + 1;
+    startRound(G, 1);
+  }
+  function startRound(G, n) {
+    var maker = G.makers[n - 1], mi = G.order.indexOf(maker), crackers = [];
+    for (var k = 1; k < G.order.length; k++) crackers.push(G.order[(mi + k) % G.order.length]);
+    var mode = crackers.length > 1 && G.rules.mode === 'team' ? 'team' : 'own', boards = {};
+    if (mode === 'team') boards.team = emptyBoard();
+    else crackers.forEach(function (p) { boards[p] = emptyBoard(); });
+    G.round = { n: n, maker: maker, crackers: crackers, mode: mode, secret: [null, null, null, null], boards: boards, result: null, penalty: 0 };
+    G.phase = 'setcode'; G.nextReady = {};
+  }
+  function feedback(secret, guess) {
+    var b = 0, w = 0, sc = {}, gc = {}, i;
+    for (i = 0; i < 4; i++) {
+      if (secret[i] === guess[i]) b++;
+      else { sc[secret[i]] = (sc[secret[i]] || 0) + 1; gc[guess[i]] = (gc[guess[i]] || 0) + 1; }
+    }
+    for (var c in gc) w += Math.min(gc[c], sc[c] || 0);
+    return { b: b, w: w };
+  }
+  function checkRoundEnd(G) {
+    var R = G.round;
+    if (!R || G.phase !== 'play') return;
+    var ids = Object.keys(R.boards);
+    if (ids.every(function (id) { return R.boards[id].state === 'done'; })) finishRound(G);
+  }
+  function finishRound(G) {
+    var R = G.round, results = {}, makerPts = 0;
+    Object.keys(R.boards).forEach(function (id) {
+      var b = R.boards[id], used = b.guesses.length, p = R.firstWin ? (id === R.firstWin ? used : 0) : used + (b.cracked ? 0 : 1), wrong = [];
+      makerPts += p;
+      b.guesses.forEach(function (g, i) {
+        var f = feedback(R.secret, g.pegs);
+        if (f.b !== count(g.keys, 'b') || f.w !== count(g.keys, 'w')) wrong.push(i + 1);
+      });
+      results[id] = { name: id === 'team' ? 'Team' : (G.players[id] ? G.players[id].name : ''), cracked: b.cracked, stopped: !!(R.firstWin && id !== R.firstWin), used: used, pts: p, wrong: wrong, fixed: b.guesses.filter(function (g) { return g.fixed; }).length };
+    });
+    if (G.scores[R.maker] !== undefined) G.scores[R.maker] += makerPts;
+    R.result = { results: results, makerPts: makerPts, penalty: R.penalty, firstWin: R.firstWin || null };
+    G.history.push({ n: R.n, maker: R.maker, makerName: G.players[R.maker] ? G.players[R.maker].name : '', makerPts: makerPts, penalty: R.penalty, mode: R.mode, results: results });
+    G.phase = 'reveal'; G.nextReady = {};
+  }
+  function checkNextReady(G) {
+    if (G.phase !== 'reveal' || !G.round || G.round.n >= G.makers.length) return;
+    var need = G.order.filter(function (p) { return G.players[p].connected; });
+    if (need.length && need.every(function (p) { return G.nextReady[p]; })) startRound(G, G.round.n + 1);
+  }
+  function logLine(b, s) { b.log.unshift(s.charAt(0).toUpperCase() + s.slice(1)); b.log = b.log.slice(0, 2); }
+  function hintsCharged(G, pid) { return (G.hintLog[pid] || []).filter(function (h) { return h.kind !== 'nothing'; }).length; }
+  // A hint only explains key pegs the player already has: which guessed peg was right, or which colour is elsewhere.
+  function makeHint(G, pid, bid) {
+    var R = G.round, b = R.boards[bid], mine = (G.hintLog[pid] || []).filter(function (h) { return h.n === R.n; });
+    var knownPos = mine.filter(function (h) { return h.kind === 'right'; }).map(function (h) { return h.i; });
+    var knownCol = mine.filter(function (h) { return h.kind === 'elsewhere'; }).map(function (h) { return h.c; });
+    var r, i, g, c;
+    for (r = b.guesses.length - 1; r >= 0; r--) {
+      g = b.guesses[r];
+      for (i = 0; i < 4; i++) if (g.pegs[i] === R.secret[i] && knownPos.indexOf(i) < 0) return { n: R.n, r: r, i: i, c: g.pegs[i], kind: 'right' };
+    }
+    for (r = b.guesses.length - 1; r >= 0; r--) {
+      g = b.guesses[r];
+      for (i = 0; i < 4; i++) {
+        c = g.pegs[i];
+        if (c === R.secret[i] || R.secret.indexOf(c) < 0 || knownCol.indexOf(c) >= 0) continue;
+        // skip a colour whose only copies in the code are already confirmed as right positions
+        var open = R.secret.some(function (s, j) { return s === c && knownPos.indexOf(j) < 0; });
+        if (open) return { n: R.n, r: r, i: i, c: c, kind: 'elsewhere' };
+      }
+    }
+    return { n: R.n, kind: 'nothing' };
+  }
+
+  function reduce(G, who, a) {
+    if (!a || typeof a.type !== 'string') return false;
+    var R = G.round, P = G.players[who], isHost = who === 'host';
+    if (!P) return false;
+    var maker = !!R && R.maker === who, bid = boardIdFor(R, who), b = bid ? R.boards[bid] : null, t, c;
+    var myTurn = !!b && turnPid(R, bid) === who;
+    switch (a.type) {
+      case 'profile':
+        if (G.phase !== 'lobby' && G.phase !== 'sides') return false;
+        if (typeof a.name === 'string') P.name = cleanName(a.name);
+        if (okColor(a.token) && !G.order.some(function (p) { return p !== who && G.players[p].token === a.token; })) P.token = a.token;
+        return true;
+      case 'ready':
+        if (G.phase !== 'lobby' || (a.on && !P.name)) return false;
+        P.ready = !!a.on; return true;
+      case 'toSides':
+        if (!isHost || G.phase !== 'lobby' || !lobbyReady(G)) return false;
+        G.phase = 'sides'; G.agreed = {}; if (!G.players[G.firstMaker]) G.firstMaker = 'host'; return true;
+      case 'toLobby':
+        if (!isHost || G.phase !== 'sides') return false;
+        G.phase = 'lobby'; G.agreed = {}; return true;
+      case 'firstMaker':
+        if (!isHost || G.phase !== 'sides' || !G.players[a.p]) return false;
+        G.firstMaker = a.p; G.agreed = {}; return true;
+      case 'rules':
+        if (!isHost || G.phase !== 'sides') return false;
+        if ([1, 2, 3].indexOf(a.turns) >= 0) G.rules.turns = a.turns;
+        if (a.mode === 'own' || a.mode === 'team') G.rules.mode = a.mode;
+        if (a.finish === 'all' || a.finish === 'first') G.rules.finish = a.finish;
+        if (a.style === 'noir' || a.style === 'hacker') G.rules.style = a.style;
+        if ([8, 10, 12].indexOf(a.rows) >= 0) G.rules.rows = a.rows;
+        if (typeof a.repeats === 'boolean') G.rules.repeats = a.repeats;
+        if (['off', 'reveal', 'each'].indexOf(a.check) >= 0) G.rules.check = a.check;
+        if ([1, 2, 3].indexOf(a.penalty) >= 0) G.rules.penalty = a.penalty;
+        if ([0, 1, 2, 3, 5].indexOf(a.hints) >= 0) G.rules.hints = a.hints;
+        if ([1, 2, 3].indexOf(a.hintCost) >= 0) G.rules.hintCost = a.hintCost;
+        G.agreed = {}; return true;
+      case 'agree':
+        if (isHost || G.phase !== 'sides') return false;
+        G.agreed[who] = !!a.on; return true;
+      case 'start':
+        if (!isHost || G.phase !== 'sides' || !sidesReady(G)) return false;
+        startGame(G); return true;
+      case 'secret':
+        if (G.phase !== 'setcode' || !maker || !okIdx(a.i)) return false;
+        c = a.c == null ? null : a.c;
+        if (c !== null && !okColor(c)) return false;
+        if (c && !G.rules.repeats && R.secret.some(function (x, j) { return x === c && j !== a.i; })) return false;
+        R.secret[a.i] = c; return true;
+      case 'secretAll':
+        if (G.phase !== 'setcode' || !maker || !Array.isArray(a.code) || a.code.length !== 4 || !a.code.every(okColor)) return false;
+        if (!G.rules.repeats && new Set(a.code).size !== 4) return false;
+        R.secret = a.code.slice(); return true;
+      case 'lock':
+        if (G.phase !== 'setcode' || !maker || R.secret.some(function (x) { return !x; })) return false;
+        G.phase = 'play'; checkRoundEnd(G); return true;
+      case 'peg':
+        if (G.phase !== 'play' || !b || !myTurn || b.state !== 'guessing' || !okIdx(a.i)) return false;
+        c = a.c == null ? null : a.c;
+        if (c !== null && !okColor(c)) return false;
+        var prev = b.cur[a.i];
+        if (prev === c) return false;
+        b.cur[a.i] = c;
+        logLine(b, (R.mode === 'team' ? P.name + ' ' : '') + (c ? 'placed ' + CN[c] + ' in position ' + (a.i + 1) : 'took ' + CN[prev] + ' out of position ' + (a.i + 1)));
+        return true;
+      case 'clearRow':
+        if (G.phase !== 'play' || !b || !myTurn || b.state !== 'guessing') return false;
+        b.cur = [null, null, null, null]; logLine(b, 'Cleared the row'); return true;
+      case 'handOver':
+        if (G.phase !== 'play' || !b || !myTurn || b.state !== 'guessing' || b.cur.some(function (x) { return !x; })) return false;
+        b.state = 'scoring'; b.keys = []; b.check = 0; b.q = ++G.tick; return true;
+      case 'hint':
+        if (G.phase !== 'play' || !b || !b.guesses.length || b.state === 'done') return false;
+        if (hintsCharged(G, who) >= G.rules.hints) return false;
+        var h = makeHint(G, who, bid);
+        G.hintLog[who] = (G.hintLog[who] || []).concat([h]);
+        if (h.kind !== 'nothing') {
+          G.scores[who] = (G.scores[who] || 0) - G.rules.hintCost;
+          logLine(b, P.name + ' used a hint (' + fmt(-G.rules.hintCost) + ')');
+        }
+        return true;
+      case 'key':
+        if (G.phase !== 'play' || !maker) return false;
+        t = R.boards[a.b];
+        if (!t || t.state !== 'scoring' || (a.k !== 'b' && a.k !== 'w') || t.keys.length >= 4) return false;
+        t.keys.push(a.k); return true;
+      case 'unkey':
+        if (G.phase !== 'play' || !maker) return false;
+        t = R.boards[a.b];
+        if (!t || t.state !== 'scoring' || typeof a.i !== 'number' || a.i < 0 || a.i >= t.keys.length) return false;
+        t.keys.splice(a.i, 1); return true;
+      case 'clearKeys':
+        if (G.phase !== 'play' || !maker) return false;
+        t = R.boards[a.b];
+        if (!t || t.state !== 'scoring') return false;
+        t.keys = []; return true;
+      case 'handBack':
+        if (G.phase !== 'play' || !maker) return false;
+        t = R.boards[a.b];
+        if (!t || t.state !== 'scoring') return false;
+        var keys = t.keys.slice().sort();
+        if (G.rules.check === 'each') {
+          var f = feedback(R.secret, t.cur);
+          if (count(keys, 'b') !== f.b || count(keys, 'w') !== f.w) { t.check++; return true; }
+        }
+        var placer = turnPid(R, a.b), k = t.guesses.length + 1;
+        t.guesses.push({ pegs: t.cur.slice(), keys: keys, by: placer, fixed: t.check });
+        if (t.check) {
+          var pen = t.check * G.rules.penalty;
+          G.scores[R.maker] = (G.scores[R.maker] || 0) - pen;
+          R.penalty += pen;
+          notice(G, (G.players[R.maker].name || 'The Codemaker') + ' scored ' + (G.players[placer] ? G.players[placer].name + '’s ' : 'the ') + 'guess ' + k + ' wrong, then corrected it (' + fmt(-pen) + ')');
+        }
+        t.cur = [null, null, null, null]; t.keys = []; t.log = []; t.check = 0;
+        if (keys.length === 4 && keys.every(function (x) { return x === 'b'; })) {
+          t.state = 'done'; t.cracked = true;
+          if (R.mode === 'own' && G.rules.finish === 'first' && Object.keys(R.boards).length > 1 && !R.firstWin) {
+            R.firstWin = a.b;
+            Object.keys(R.boards).forEach(function (id) {
+              var o = R.boards[id];
+              if (id !== a.b && o.state !== 'done') { o.state = 'done'; o.stopped = true; o.cur = [null, null, null, null]; o.keys = []; }
+            });
+          }
+        }
+        else if (t.guesses.length >= G.rules.rows) t.state = 'done';
+        else { t.state = 'guessing'; if (a.b === 'team') t.turn = (t.turn + 1) % R.crackers.length; }
+        checkRoundEnd(G); return true;
+      case 'nextReady':
+        if (G.phase !== 'reveal' || R.n >= G.makers.length) return false;
+        G.nextReady[who] = true; checkNextReady(G); return true;
+      case 'rematch':
+        if (!isHost || G.phase !== 'reveal' || R.n < G.makers.length) return false;
+        G.order.slice().forEach(function (p) { if (!G.players[p].connected) removePlayer(G, p); });
+        G.round = null; G.makers = []; G.phase = 'lobby'; G.agreed = {}; return true;
+      case 'kick':
+        if (!isHost || a.p === 'host' || !G.players[a.p] || G.players[a.p].connected) return false;
+        if (R && R.maker === a.p && (G.phase === 'setcode' || G.phase === 'play')) return false;
+        return removePlayer(G, a.p);
+    }
+    return false;
+  }
+  // What one phone may see: a Codebreaker never receives the secret, never another player's hints,
+  // and with "own boards" never another Codebreaker's pegs while the round is on.
+  function viewFor(G, pid) {
+    var V = JSON.parse(JSON.stringify(G));
+    V.order.forEach(function (p) { delete V.players[p].id; });
+    V.hintCount = {}; V.order.forEach(function (p) { V.hintCount[p] = hintsCharged(G, p); });
+    var own = V.hintLog[pid] || []; V.hintLog = {}; V.hintLog[pid] = own;
+    var R = V.round;
+    if (R && (V.phase === 'setcode' || V.phase === 'play') && R.maker !== pid) {
+      R.secret = R.secret.map(function (c) { return c ? 'x' : null; });
+      if (R.mode !== 'team') {
+        Object.keys(R.boards).forEach(function (id) {
+          if (id === pid) return;
+          var b = R.boards[id];
+          R.boards[id] = { summary: true, state: b.state, used: b.guesses.length, cracked: b.cracked, stopped: !!b.stopped, q: b.q };
+        });
+      }
+    }
+    return V;
+  }
+
+  // ---------- local (per phone) state ----------
+  var L = {
+    role: null, me: null, screen: 'welcome', code: '', conn: 'idle', err: '', G: null,
+    held: null, introSeen: '', revealDone: '', joinCode: '', nameDraft: null, watch: null,
+    profileSent: false, sheet: null, toast: '', seen: new Map(), lastNotice: null, hintBase: 0
+  };
+  var toastTimer = null;
+  function toast(msg, ms) { L.toast = msg; render(); clearTimeout(toastTimer); toastTimer = setTimeout(function () { L.toast = ''; render(); }, ms || 2400); }
+  function buzz() { try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) {} }
+  function onState() {
+    var ns = (L.G && L.G.notices) || [], max = ns.reduce(function (m, n) { return Math.max(m, n.id); }, 0);
+    if (L.lastNotice === null) { L.lastNotice = max; return; }
+    var fresh = ns.filter(function (n) { return n.id > L.lastNotice; });
+    L.lastNotice = Math.max(L.lastNotice, max);
+    if (fresh.length) toast(fresh[fresh.length - 1].text, 5000);
+  }
+
+  // ---------- host networking ----------
+  var H = { peer: null, conns: {}, seen: {}, G: null, code: '', retries: 0, resuming: false, opened: false };
+
+  function hostStart(resume) {
+    L.role = 'host'; L.me = 'host'; L.err = ''; L.conn = 'connecting'; L.G = null; L.lastNotice = null;
+    var saved = resume ? store.get(LS.host) : null;
+    if (saved && saved.G && saved.code) {
+      H.code = saved.code; H.G = saved.G; H.resuming = true;
+      H.G.order.forEach(function (p) { if (p !== 'host') H.G.players[p].connected = false; });
+      if (H.G.phase === 'lobby') H.G.order.slice().forEach(function (p) { if (p !== 'host') removePlayer(H.G, p); });
+    } else {
+      H.code = randCode(); H.G = newGame(H.code, store.get(LS.profile) || {}); H.resuming = false;
+    }
+    H.conns = {}; L.code = H.code; H.retries = 0; H.opened = false;
+    render();
+    openHostPeer();
+  }
+  function openHostPeer() {
+    if (L.role !== 'host') return;
+    if (H.peer) { try { H.peer.destroy(); } catch (e) {} }
+    var p = new Peer(PREFIX + H.code.toLowerCase(), peerOpts());
+    H.peer = p;
+    p.on('open', function () { if (H.peer !== p) return; H.retries = 0; H.opened = true; L.conn = 'open'; L.err = ''; hostPublish(); });
+    p.on('connection', function (c) { if (H.peer === p) hostAccept(c); });
+    p.on('disconnected', function () { if (H.peer === p) setTimeout(hostHeal, 1500); });
+    p.on('close', function () { if (H.peer === p) setTimeout(hostHeal, 2000); });
+    p.on('error', function (e) {
+      if (H.peer !== p) return;
+      var t = e && e.type;
+      if (t === 'unavailable-id') {
+        if (!H.resuming && !H.opened && H.G.order.length === 1) { H.code = randCode(); H.G.code = H.code; L.code = H.code; openHostPeer(); return; }
+        L.err = 'Reopening your game…'; render();
+        if (H.retries++ < 40) setTimeout(function () { if (H.peer === p) openHostPeer(); }, 3000);
+        return;
+      }
+      if (t === 'browser-incompatible') { L.err = 'This browser can’t make direct connections. Use Safari or Chrome.'; render(); return; }
+      if (t === 'peer-unavailable') return;
+      if (!H.opened) { L.err = 'Can’t reach the matchmaking service. Check the internet connection.'; render(); }
+      setTimeout(hostHeal, 3000);
+    });
+  }
+  function hostHeal() {
+    var p = H.peer;
+    if (L.role !== 'host' || !p) return;
+    if (p.destroyed) { openHostPeer(); return; }
+    if (p.disconnected) { try { p.reconnect(); } catch (e) {} setTimeout(hostHeal, 4000); }
+  }
+  function hostGone(pid, left) {
+    var G = H.G, x = G.players[pid];
+    if (!x) return;
+    x.connected = false;
+    var liveMaker = G.round && G.round.maker === pid && (G.phase === 'setcode' || G.phase === 'play');
+    if (G.phase === 'lobby' || (left && !liveMaker)) removePlayer(G, pid);
+    else checkNextReady(G);
+    hostPublish();
+  }
+  function hostAccept(c) {
+    c.on('data', function (msg) {
+      if (!msg || typeof msg !== 'object') return;
+      var G = H.G;
+      if (msg.t === 'hello') {
+        var tok = String(msg.token || '').slice(0, 64), pid = null;
+        G.order.forEach(function (p) { if (G.players[p].id && G.players[p].id === tok) pid = p; });
+        if (!pid) {
+          if (G.phase !== 'lobby' || G.order.length >= MAX_PLAYERS || !tok) {
+            try { c.send({ t: 'full', reason: G.phase !== 'lobby' ? 'started' : 'full' }); } catch (e) {}
+            setTimeout(function () { try { c.close(); } catch (e) {} }, 400);
+            return;
+          }
+          pid = addPlayer(G, tok);
+        }
+        var old = H.conns[pid];
+        if (old && old !== c) { try { old.close(); } catch (e) {} }
+        c.__pid = pid; H.conns[pid] = c; H.seen[pid] = Date.now();
+        G.players[pid].connected = true;
+        checkNextReady(G);
+        hostPublish();
+        return;
+      }
+      var me = c.__pid;
+      if (!me || H.conns[me] !== c) return;
+      H.seen[me] = Date.now();
+      if (msg.t === 'ping') { try { c.send({ t: 'pong' }); } catch (e) {} return; }
+      if (msg.t === 'gone' || msg.t === 'bye') { delete H.conns[me]; try { c.close(); } catch (e) {} hostGone(me, msg.t === 'bye'); return; }
+      if (msg.t === 'act') { if (reduce(G, me, msg.a)) hostPublish(); else hostSendState(me); }
+    });
+    c.on('close', function () {
+      var pid = c.__pid;
+      if (!pid || H.conns[pid] !== c) return;
+      delete H.conns[pid];
+      hostGone(pid, false);
+    });
+    c.on('error', function () {});
+  }
+  function hostSendState(pid) {
+    var c = H.conns[pid];
+    if (c && c.open && H.G.players[pid]) { try { c.send({ t: 'state', G: viewFor(H.G, pid), you: pid }); } catch (e) {} }
+  }
+  function hostPublish() {
+    store.set(LS.host, { code: H.code, G: H.G, at: Date.now() });
+    Object.keys(H.conns).forEach(function (pid) {
+      if (!H.G.players[pid]) { var c = H.conns[pid]; delete H.conns[pid]; try { c.send({ t: 'kicked' }); } catch (e) {} setTimeout(function () { try { c.close(); } catch (e) {} }, 400); return; }
+      hostSendState(pid);
+    });
+    L.G = viewFor(H.G, 'host');
+    onState();
+    render();
+  }
+  setInterval(function () {
+    if (L.role !== 'host') return;
+    Object.keys(H.conns).forEach(function (pid) { if (Date.now() - (H.seen[pid] || 0) > 10000) { try { H.conns[pid].close(); } catch (e) {} } });
+  }, 3000);
+
+  // ---------- guest networking ----------
+  var C = { peer: null, conn: null, code: '', token: '', ever: false, timer: null, attempt: 0, lastPong: 0 };
+
+  function guestJoin(code) {
+    C.code = code; L.role = 'guest'; L.code = code; L.err = ''; L.conn = 'connecting'; L.G = null; L.me = null; L.profileSent = false; L.lastNotice = null;
+    var saved = store.get(LS.guest);
+    C.token = (saved && saved.code === code && saved.token) || randToken();
+    store.set(LS.guest, { code: code, token: C.token, at: Date.now() });
+    C.ever = false; C.attempt = 0;
+    render();
+    guestOpenPeer();
+  }
+  function guestOpenPeer() {
+    if (L.role !== 'guest') return;
+    if (C.peer && !C.peer.destroyed && !C.peer.disconnected && C.peer.open) { guestConnect(); return; }
+    if (C.peer && !C.peer.destroyed && C.peer.disconnected) { try { C.peer.reconnect(); } catch (e) {} guestRetrySoon(); return; }
+    var p = new Peer(peerOpts());
+    C.peer = p;
+    p.on('open', function () { if (C.peer === p) guestConnect(); });
+    p.on('error', function (e) {
+      if (C.peer !== p) return;
+      var t = e && e.type;
+      if (t === 'peer-unavailable') {
+        if (!C.ever) guestFail('No game found with code ' + C.code + '. Check the code, and keep the host’s screen open.');
+        else guestRetrySoon();
+        return;
+      }
+      if (t === 'browser-incompatible') { guestFail('This browser can’t make direct connections. Use Safari or Chrome.'); return; }
+      if (!C.ever) { L.err = 'Can’t reach the matchmaking service. Check the internet connection.'; render(); }
+      guestRetrySoon();
+    });
+  }
+  function guestFail(msg) { guestStop(); L.role = null; L.screen = 'join'; L.conn = 'idle'; L.G = null; L.err = msg; render(); }
+  function guestConnect() {
+    var p = C.peer;
+    if (!p || p.destroyed) { guestOpenPeer(); return; }
+    if (C.conn) { var o = C.conn; C.conn = null; try { o.close(); } catch (e) {} }
+    var c = p.connect(PREFIX + C.code.toLowerCase(), { reliable: true, serialization: 'json' });
+    C.conn = c;
+    var t = setTimeout(function () { if (C.conn === c && !c.open) { C.conn = null; try { c.close(); } catch (e) {} guestRetrySoon(); } }, 12000);
+    c.on('open', function () {
+      if (C.conn !== c) return;
+      clearTimeout(t); C.attempt = 0; C.lastPong = Date.now();
+      c.send({ t: 'hello', token: C.token, v: 3 });
+    });
+    c.on('data', function (msg) {
+      if (C.conn !== c || !msg) return;
+      C.lastPong = Date.now();
+      if (msg.t === 'state' && msg.G) {
+        C.ever = true; L.conn = 'open'; L.err = ''; L.G = msg.G; L.me = msg.you;
+        maybeSendProfile();
+        onState();
+        render();
+      } else if (msg.t === 'away') {
+        C.conn = null; try { c.close(); } catch (e) {} L.conn = 'lost'; render(); guestRetrySoon();
+      } else if (msg.t === 'bye' || msg.t === 'kicked') {
+        guestStop(); store.del(LS.guest); L.role = null; L.screen = 'welcome'; L.conn = 'idle'; L.G = null;
+        toast(msg.t === 'bye' ? 'The host ended the game' : 'The host removed you from the game');
+      } else if (msg.t === 'full') {
+        guestFail(msg.reason === 'started' ? 'That game has already started. Ask the host to tap Play again so you can join the next one.' : 'That game is full (' + MAX_PLAYERS + ' players).');
+      }
+    });
+    c.on('close', function () {
+      clearTimeout(t);
+      if (C.conn !== c) return;
+      C.conn = null;
+      if (L.role === 'guest') { L.conn = 'lost'; render(); guestRetrySoon(); }
+    });
+    c.on('error', function () {});
+  }
+  function guestRetrySoon() {
+    if (L.role !== 'guest') return;
+    clearTimeout(C.timer);
+    var wait = Math.min(1000 * (1 + C.attempt++), 5000);
+    C.timer = setTimeout(function () { if (L.role === 'guest' && !(C.conn && C.conn.open)) guestOpenPeer(); }, wait);
+  }
+  function guestSend(a) { if (C.conn && C.conn.open) { try { C.conn.send({ t: 'act', a: a }); } catch (e) {} } }
+  function guestStop() {
+    clearTimeout(C.timer);
+    if (C.peer) { try { C.peer.destroy(); } catch (e) {} }
+    C.peer = null; C.conn = null;
+  }
+  setInterval(function () {
+    if (L.role !== 'guest' || !C.conn || !C.conn.open) return;
+    try { C.conn.send({ t: 'ping' }); } catch (e) {}
+    if (Date.now() - C.lastPong > 12000) { var c = C.conn; C.conn = null; try { c.close(); } catch (e) {} L.conn = 'lost'; render(); guestRetrySoon(); }
+  }, 4000);
+  function maybeSendProfile() {
+    if (L.profileSent || !L.G || L.G.phase !== 'lobby' || !L.me || !L.G.players[L.me]) return;
+    L.profileSent = true;
+    var prof = store.get(LS.profile) || {}, me = L.G.players[L.me];
+    if (!me.name && prof.name) {
+      var a = { type: 'profile', name: prof.name };
+      if (okColor(prof.token) && !L.G.order.some(function (p) { return p !== L.me && L.G.players[p].token === prof.token; })) a.token = prof.token;
+      act(a);
+    }
+  }
+
+  // ---------- actions ----------
+  function act(a) {
+    if (L.role === 'host') { if (H.G && reduce(H.G, 'host', a)) hostPublish(); }
+    else if (L.role === 'guest') guestSend(a);
+  }
+  function leaveGame() {
+    if (L.role && !confirm(L.role === 'host' ? 'End this game for everyone?' : 'Leave this game?')) return;
+    if (L.role === 'host') {
+      var hp = H.peer, cs = H.conns; H.peer = null; H.conns = {}; store.del(LS.host);
+      Object.keys(cs).forEach(function (pid) { var c = cs[pid]; if (c && c.open) { try { c.send({ t: 'bye' }); } catch (e) {} } });
+      setTimeout(function () { if (hp) { try { hp.destroy(); } catch (e) {} } }, 300);
+    }
+    if (L.role === 'guest') {
+      var gc = C.conn;
+      if (gc && gc.open) { try { gc.send({ t: 'bye' }); } catch (e) {} }
+      var gp = C.peer; C.peer = null; C.conn = null; clearTimeout(C.timer);
+      setTimeout(function () { if (gp) { try { gp.destroy(); } catch (e) {} } }, 300);
+      store.del(LS.guest);
+    }
+    L.role = null; L.me = null; L.screen = 'welcome'; L.G = null; L.conn = 'idle'; L.err = ''; L.held = null; L.sheet = null;
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    render();
+  }
+
+  // ---------- wake lock & visibility ----------
+  var wl = null;
+  function wake() {
+    try {
+      if (L.role && 'wakeLock' in navigator && !wl && document.visibilityState === 'visible') {
+        navigator.wakeLock.request('screen').then(function (lock) { wl = lock; lock.addEventListener('release', function () { wl = null; }); }).catch(function () {});
+      }
+    } catch (e) {}
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState !== 'visible') return;
+    wake();
+    if (L.role === 'host') hostHeal();
+    if (L.role === 'guest' && !(C.conn && C.conn.open)) { C.attempt = 0; guestOpenPeer(); }
+  });
+  window.addEventListener('pagehide', function () {
+    try {
+      if (L.role === 'guest' && C.conn && C.conn.open) C.conn.send({ t: 'gone' });
+      if (L.role === 'host') Object.keys(H.conns).forEach(function (pid) { var c = H.conns[pid]; if (c && c.open) c.send({ t: 'away' }); });
+    } catch (e) {}
+  });
+
+  // ---------- render helpers ----------
+  function anim(key) {
+    var t = L.seen.get(key), now = Date.now();
+    if (t === undefined) { L.seen.set(key, now); return ' drop'; }
+    return now - t < 900 ? ' drop' : '';
+  }
+  function pegEl(c, key) { return '<div class="peg ' + c + anim(key) + '" data-k="' + key + '"></div>'; }
+  var I = {
+    back: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>',
+    lock: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+    eyeoff: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c5 0 9 4.5 10 7a13 13 0 0 1-3 4.2"/><path d="M6.6 6.6C4.3 8 2.7 10.1 2 12c1 2.5 5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>',
+    eye: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;color:var(--wink)"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+    check: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4ADE80" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    warn: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FBBF24" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg>',
+    arrow: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+    swap: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h14l-3-3M20 16H6l3 3"/></svg>',
+    share: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg>',
+    dice: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.2" fill="currentColor"/><circle cx="15" cy="15" r="1.2" fill="currentColor"/><circle cx="15" cy="9" r="1.2" fill="currentColor"/><circle cx="9" cy="15" r="1.2" fill="currentColor"/></svg>',
+    bulb: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z"/></svg>',
+    plus: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+    crown: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/></svg>'
+  };
+  var dots = '<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>';
+  function mp(c) { return '<span class="peg ' + c + '" style="display:inline-block;width:14px;height:14px;vertical-align:-2px;margin:0 1px"></span>'; }
+
+  function me() { return L.me; }
+  function P(p) { return L.G.players[p]; }
+  function nm(p) { var x = L.G && L.G.players[p]; return x && x.name ? esc(x.name) : 'Player'; }
+  function nmU(p) { var x = L.G && L.G.players[p]; return esc(x && x.name ? x.name.toUpperCase() : 'PLAYER'); }
+  function who(p) { return p === me() ? 'You' : nm(p); }
+  function tok(p) { var x = L.G.players[p]; return x ? x.token : 'pearl'; }
+  function gk() { var G = L.G; return G.game + ':' + (G.round ? G.round.n : 0); }
+  function crackers() { var R = L.G.round; return R ? R.crackers.filter(function (p) { return L.G.players[p]; }) : []; }
+  function boardIds() { var R = L.G.round; return R ? Object.keys(R.boards) : []; }
+  function myBid() { return boardIdFor(L.G.round, me()); }
+  function boardName(id) { return id === 'team' ? 'the team' : nm(id); }
+  function totalRounds() { return L.G.makers.length || (L.G.order.length * L.G.rules.turns); }
+  function rankOf(p) { var G = L.G, s = G.scores[p] || 0; return 1 + G.order.filter(function (q) { return (G.scores[q] || 0) > s; }).length; }
+  function hintsLeft() { var G = L.G; return G.rules.hints - ((G.hintCount && G.hintCount[me()]) || 0); }
+  function myHintsThisRound() { var G = L.G; return ((G.hintLog && G.hintLog[me()]) || []).filter(function (h) { return G.round && h.n === G.round.n && h.kind !== 'nothing'; }); }
+
+  function scorePill() {
+    var G = L.G;
+    if (G.order.length <= 3) {
+      return '<div class="pill" aria-label="Scores" style="flex:none;gap:5px;padding:7px 10px">' + G.order.map(function (p, i) { return '<span class="peg ' + tok(p) + '"' + (i ? ' style="margin-left:5px"' : '') + '></span>' + fmt(G.scores[p]); }).join('') + '</div>';
+    }
+    return '<div class="pill" aria-label="Your score" style="flex:none"><span class="peg ' + tok(me()) + '"></span>' + fmt(G.scores[me()]) + '<span class="dim">#' + rankOf(me()) + '</span></div>';
+  }
+  function roleChip(isMaker) { return isMaker ? '<span class="chip brass">CODEMAKER</span>' : '<span class="chip pc">CODEBREAKER</span>'; }
+  function helpBtn() { return '<button data-a="rules" aria-label="How to play" style="width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.08);font:700 16px Inter,sans-serif;color:var(--ink);flex:none">?</button>'; }
+  function gameHdr(left) { return '<div class="hdr"><div class="hl" style="white-space:nowrap;font-size:12px;gap:6px">' + left + '</div><div style="display:flex;align-items:center;gap:8px">' + scorePill() + helpBtn() + '</div></div>'; }
+  function connBanner() {
+    var G = L.G;
+    if (!G) return '';
+    if (L.role === 'guest' && L.conn !== 'open') return '<div class="banner warn">' + I.warn + '<div class="grow">Connection lost. Reconnecting to ' + nm('host') + '…</div></div>';
+    var out = '';
+    if (L.role === 'host' && G.phase !== 'lobby') {
+      G.order.forEach(function (p) {
+        if (P(p).connected) return;
+        var liveMaker = G.round && G.round.maker === p && (G.phase === 'setcode' || G.phase === 'play');
+        out += '<div class="banner warn">' + I.warn + '<div class="grow">' + nm(p) + '’s phone dropped out. ' + (liveMaker ? 'Waiting for them to come back.' : 'They can open the link again.') + '</div>' +
+          (liveMaker ? '' : '<button class="btn btn-g sm" style="width:auto;padding:0 12px;flex:none" data-a="kick" data-p="' + p + '">Remove</button>') + '</div>';
+      });
+      if (L.err && H.opened) out += '<div class="banner warn">' + I.warn + '<div class="grow">' + esc(L.err) + '</div></div>';
+    }
+    if (L.role === 'guest' && G.round && (G.phase === 'setcode' || G.phase === 'play') && !P(G.round.maker).connected) {
+      out += '<div class="banner warn">' + I.warn + '<div class="grow">' + nm(G.round.maker) + '’s phone dropped out. Waiting for them to come back.</div></div>';
+    }
+    return out;
+  }
+
+  // ---------- boards (same orientation for everyone: code at the top, guess 1 at the bottom) ----------
+  function rowModel(b, r) {
+    var g = b.guesses[r];
+    var live = !g && r === b.guesses.length && L.G.phase === 'play' && (b.state === 'guessing' || b.state === 'scoring');
+    return { r: r, g: g, live: live, pegs: g ? g.pegs : (live ? b.cur : [null, null, null, null]), keys: g ? g.keys : (live && b.state === 'scoring' ? b.keys : []) };
+  }
+  function keysHtml(keys, rk) {
+    var cnt = { b: 0, w: 0 }, out = '';
+    for (var i = 0; i < 4; i++) {
+      var k = keys[i];
+      if (k) { var key = rk + ':k' + k + (cnt[k]++); out += '<div class="khole"><div class="peg ' + (k === 'b' ? 'kb' : 'kp') + anim(key) + '" data-k="' + key + '"></div></div>'; }
+      else out += '<div class="khole"></div>';
+    }
+    return '<div class="keys" aria-label="' + count(keys, 'b') + ' gold, ' + count(keys, 'w') + ' white">' + out + '</div>';
+  }
+  function rowHtml(m, opts, rk0, marks, showBy) {
+    var rk = rk0 + ':r' + m.r, i, holes = '', interactive = opts.interactive && m.live;
+    for (i = 0; i < 4; i++) {
+      var c = m.pegs[i], inner = c ? pegEl(c, rk + ':' + i + ':' + c) : '', mk = marks && marks[m.r + ':' + i];
+      var hc = 'hole' + (mk ? (mk === 'right' ? ' hr' : ' he') : '');
+      holes += interactive
+        ? '<button class="hb' + (L.held && !c ? ' target' : '') + '" data-a="hole" data-i="' + i + '" aria-label="' + (c ? CN[c] + ' in position ' + (i + 1) + ', tap to lift out' : 'Position ' + (i + 1) + ', empty') + '"><div class="' + hc + '">' + inner + '</div></button>'
+        : '<div class="' + hc + '"' + (mk ? ' aria-label="' + (mk === 'right' ? 'Hint: right position' : 'Hint: right colour, other position') + '"' : '') + '>' + inner + '</div>';
+    }
+    var cls = 'row' + (m.live ? ' live' + (opts.blue ? ' blue' : '') : '') + (!m.g && !m.live ? ' empty' : '') + (interactive ? ' act' : '');
+    var fixed = m.g && m.g.fixed;
+    var by = showBy && m.g && m.g.by && L.G.players[m.g.by] ? '<span class="peg ' + tok(m.g.by) + '" style="display:inline-block;width:8px;height:8px;margin-left:3px;vertical-align:1px"></span>' : '';
+    return '<div class="' + cls + '"><div class="rn' + (fixed ? ' fx' : '') + '"' + (fixed ? ' title="Score was corrected" aria-label="Row ' + (m.r + 1) + ', score was corrected"' : '') + '>' + (m.r + 1) + (fixed ? '!' : '') + by + '</div><div class="pegs">' + holes + '</div>' + keysHtml(m.keys, rk) + '</div>';
+  }
+  function hintMarks() {
+    var marks = {};
+    myHintsThisRound().forEach(function (h) { marks[h.r + ':' + h.i] = h.kind; });
+    return marks;
+  }
+  function boardHtml(b, bid, opts) {
+    var G = L.G, R = G.round, out = '', r, rk = gk() + ':' + bid, isMaker = R.maker === me();
+    if (isMaker) {
+      out += '<div class="coderow" style="margin:0 -12px 8px">' + I.eye + '<div style="flex:1;display:flex;gap:14px;padding-left:8px">' + R.secret.map(function (c) { return '<div class="hole">' + (c ? '<div class="peg ' + c + '"></div>' : '') + '</div>'; }).join('') + '</div><div style="font:600 11px Inter,sans-serif;color:var(--wink)">Your code</div></div>';
+    } else if (G.phase === 'setcode') {
+      var gh = '';
+      for (var i = 0; i < 4; i++) gh += '<div class="hole">' + (R.secret[i] ? '<div class="peg ghost" data-k="g' + gk() + i + '"></div>' : '') + '</div>';
+      out += '<div class="ghosts" aria-label="' + R.secret.filter(Boolean).length + ' of 4 pegs placed behind the shield">' + gh + '</div>';
+      out += '<div class="plate tape sheen" style="justify-content:center;padding:0 16px"><span class="tag">' + I.lock + nmU(R.maker) + ' <span class="tn">IS HIDING THE CODE</span><span class="th">IS ENCRYPTING</span></span></div>';
+    } else {
+      out += '<div class="plate tape"><div class="q">?</div><div class="q">?</div><div class="q">?</div><div class="q">?</div><span class="tag" style="margin-left:auto;padding:6px 8px" role="img" aria-label="Code hidden behind the shield">' + I.lock + '</span></div>';
+    }
+    var marks = !isMaker && bid === myBid() ? hintMarks() : null;
+    for (r = G.rules.rows - 1; r >= 0; r--) out += rowHtml(rowModel(b, r), opts, rk, marks, bid === 'team');
+    return '<div class="board wood" style="padding-bottom:8px">' + out + '</div>';
+  }
+  function trayHtml(opts) {
+    var out = '';
+    COLORS.forEach(function (c) {
+      var held = opts.held === c, dis = opts.disabled && opts.disabled(c);
+      out += '<button class="tp' + (held ? ' held' : '') + '" ' + (opts.action ? 'data-a="' + opts.action + '" data-c="' + c + '"' : 'tabindex="-1"') + (dis ? ' disabled' : '') + ' aria-label="' + (opts.label || 'Pick up') + ' ' + CN[c] + '"' + (opts.action === 'pick' ? ' aria-pressed="' + held + '"' : '') + '><div class="peg ' + c + '"></div><span>' + CN[c] + '</span></button>';
+    });
+    return '<div class="traygrid tray' + (opts.dim ? ' dim' : '') + '">' + out + (opts.msg ? '<div class="tmsg">' + opts.msg + '</div>' : '') + '</div>';
+  }
+  function qrSvg(text) {
+    try {
+      var q = qrcode(0, 'M'); q.addData(text); q.make();
+      var n = q.getModuleCount(), d = '';
+      for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) if (q.isDark(r, c)) d += 'M' + c + ',' + r + 'h1v1h-1z';
+      return '<svg viewBox="0 0 ' + n + ' ' + n + '" width="100%" height="100%" shape-rendering="crispEdges" role="img" aria-label="QR code that opens this game"><path d="' + d + '" fill="#09090B"/></svg>';
+    } catch (e) { return ''; }
+  }
+  function shareBlock() {
+    var url = joinUrl(L.code), text = 'Join my Codebreaker game: ' + url;
+    var out = '<div style="display:flex;flex-direction:column;gap:10px">';
+    if (navigator.share) out += '<button class="btn btn-g sm" data-a="share">' + I.share + 'Share invite link</button>';
+    out += '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">' +
+      '<a class="btn btn-g sm" href="https://wa.me/?text=' + encodeURIComponent(text) + '" target="_blank" rel="noopener">WhatsApp</a>' +
+      '<a class="btn btn-g sm" href="sms:?&amp;body=' + encodeURIComponent(text) + '">SMS</a>' +
+      '<button class="btn btn-g sm" data-a="copy">Copy</button></div>';
+    out += '<div class="urlbox">' + esc(url) + '</div>';
+    if (location.protocol === 'file:') out += '<div class="banner warn">' + I.warn + '<div class="grow">This page was opened as a file, so the link only works on this phone.</div></div>';
+    return out + '</div>';
+  }
+  function playerRow(p, right) {
+    return '<div class="card" style="padding:10px 12px"><div class="peg ' + tok(p) + '" style="width:28px;height:28px"></div><div style="flex:1;min-width:0;font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (P(p).name ? (p === me() ? esc(P(p).name) + ' <span style="color:var(--mut);font-weight:500">(you)</span>' : nm(p)) : '<span style="color:var(--mut);font-weight:500">' + (p === me() ? 'You' : 'Joining…') + '</span>') + '</div>' + right + '</div>';
+  }
+  function hintText(h) {
+    if (h.kind === 'right') return 'Guess ' + (h.r + 1) + ', position ' + (h.i + 1) + ': ' + mp(h.c) + ' <b>' + CN[h.c] + '</b> is in the right position.';
+    if (h.kind === 'elsewhere') return 'Guess ' + (h.r + 1) + ', position ' + (h.i + 1) + ': ' + mp(h.c) + ' <b>' + CN[h.c] + '</b> is in the code, but in another position.';
+    return 'Nothing new to explain yet: your key pegs already say it all. No points taken.';
+  }
+
+  // ---------- screens ----------
+  function scrWelcome() {
+    var savedHost = store.get(LS.host), savedGuest = store.get(LS.guest);
+    var fresh = function (s) { return s && s.code && s.at && Date.now() - s.at < 12 * 3600 * 1000; };
+    var resume = '';
+    if (fresh(savedHost)) resume += '<button class="btn btn-g" data-a="resume">Resume game ' + esc(savedHost.code) + '</button>';
+    if (fresh(savedGuest)) resume += '<button class="btn btn-g" data-a="rejoin">Rejoin game ' + esc(savedGuest.code) + '</button>';
+    var logo = ['ruby', 'amber', 'jade', 'cobalt'].map(function (c, i) { return '<div class="hole" style="width:54px;height:54px"><div class="peg ' + c + ' drop" style="width:44px;height:44px;animation-delay:' + (0.15 + i * 0.2) + 's"></div></div>'; }).join('');
+    return '<div class="scr" data-k="welcome">' +
+      '<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding-top:16px">' +
+      '<div class="wood logo3d" style="border-radius:26px;padding:20px 22px;display:flex;gap:14px" aria-hidden="true">' + logo + '</div>' +
+      '<div style="text-align:center;animation:rise .6s ease 1s both"><h1 class="disp title-glow" style="margin:0;font-size:76px;line-height:.9">CODEBREAKER</h1>' +
+      '<p class="typed"><span class="tn">Crack the code. Trust no one.</span><span class="th">&gt; breach the code</span></p><p style="margin:10px 0 0;color:var(--mut);font-size:15px;line-height:1.5">A code-cracking game for 2 to 6 phones.<br>One hides the secret. The others crack it.</p></div>' +
+      '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%;animation:rise .6s ease 1.25s both">' +
+      ['Hide a code of 4 pegs', 'Crack it before the rows run out', 'Take turns hiding'].map(function (s, i) {
+        return '<div style="padding:14px 8px;border-radius:16px;background:rgba(255,255,255,.05);text-align:center"><div class="disp" style="font-size:22px;font-weight:800;color:var(--gold)">' + (i + 1) + '</div><div style="margin-top:6px;font-size:13px;line-height:1.35;color:#D4D4D8">' + s + '</div></div>';
+      }).join('') + '</div></div>' +
+      '<div style="display:flex;flex-direction:column;gap:12px;animation:rise .6s ease 1.5s both">' + resume +
+      '<button class="btn btn-p" data-a="host">Host a game</button><button class="btn btn-g" data-a="gojoin">Join a game</button>' +
+      '<div style="display:flex;align-items:center;gap:10px"><span class="lab" style="flex:none">STYLE</span><div class="segs">' + ['noir', 'hacker'].map(function (v) { var on = localStyle() === v; return '<button class="seg' + (on ? ' on' : '') + '" data-a="localStyle" data-v="' + v + '" aria-pressed="' + on + '">' + (v === 'noir' ? 'Noir' : 'Hacker') + '</button>'; }).join('') + '</div></div>' +
+      '<button class="linkbtn" data-a="rules">How to play</button></div></div>';
+  }
+  function scrJoin() {
+    var code = L.joinCode, connecting = L.role === 'guest', tiles = '';
+    for (var i = 0; i < 4; i++) tiles += '<div class="tile disp' + (i === code.length && !connecting ? ' cur' : '') + '">' + esc(code[i] || '') + (i === code.length && !connecting ? '<div class="caret"></div>' : '') + '</div>';
+    var btn = connecting ? '<button class="btn btn-p" disabled>Connecting ' + dots + '</button>'
+      : (code.length === 4 ? '<button class="btn btn-p" data-a="join">Join game ' + esc(code) + '</button>' : '<button class="btn" disabled>Enter all 4 characters</button>');
+    return '<div class="scr" data-k="join" style="gap:22px">' +
+      '<div class="hdr" style="justify-content:flex-start;gap:6px"><button class="back" data-a="' + (connecting ? 'cancelJoin' : 'home') + '" aria-label="Back">' + I.back + '</button><h1 class="disp" style="margin:0;font-size:22px;font-weight:700">Join a game</h1></div>' +
+      '<p style="margin:0;font-size:16px;line-height:1.5;color:#D4D4D8">Enter the 4-character code on the host’s phone, or open the link they sent you.</p>' +
+      '<div style="display:flex;flex-direction:column;gap:10px"><label for="code-in" class="lab">GAME CODE</label>' +
+      '<div class="tiles">' + tiles + '<input id="code-in" class="codein" value="' + esc(code) + '" maxlength="4" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"' + (connecting ? ' disabled' : '') + '></div></div>' +
+      (L.err ? '<div class="banner warn">' + I.warn + '<div class="grow">' + esc(L.err) + '</div></div>' : '') +
+      (connecting ? '<div class="card"><div style="flex:1;font-size:15px;color:#D4D4D8">Finding game ' + esc(code) + '…</div>' + dots + '</div>' : '') +
+      '<div style="margin-top:auto">' + btn + '</div></div>';
+  }
+  function scrStarting() {
+    return '<div class="scr" data-k="starting" style="justify-content:center;align-items:center;text-align:center;gap:18px">' +
+      '<div class="wood" style="width:120px;height:120px;border-radius:50%;display:flex;align-items:center;justify-content:center"><div style="width:84px;height:84px;border-radius:50%;border:3px dashed rgba(var(--goldrgb),.6);animation:spin 3s linear infinite"></div></div>' +
+      '<div class="disp" style="font-size:24px;font-weight:800">Starting your game</div>' +
+      '<div style="color:var(--mut);font-size:15px;max-width:300px;line-height:1.45">' + (L.err ? esc(L.err) : 'Setting up the connection ' + dots) + '</div>' +
+      '<button class="btn btn-g sm" style="width:auto;padding:0 20px" data-a="leave">Cancel</button></div>';
+  }
+  function scrHostWait() {
+    var tiles = L.code.split('').map(function (ch) { return '<div class="disp" style="width:58px;height:68px;border-radius:14px;background:#0B0B0D;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center;font-size:36px;font-weight:800;color:var(--ink)">' + esc(ch) + '</div>'; }).join('');
+    return '<div class="scr" data-k="hostwait">' +
+      '<div class="hdr" style="justify-content:flex-start;gap:6px"><button class="back" data-a="leave" aria-label="End game">' + I.back + '</button><h1 class="disp" style="margin:0;font-size:22px;font-weight:700">Your game</h1></div>' +
+      '<div class="wood" style="border-radius:24px;padding:18px;display:flex;flex-direction:column;align-items:center;gap:14px">' +
+      '<div class="lab">GAME CODE</div><div style="display:flex;gap:10px">' + tiles + '</div><div class="qr">' + qrSvg(joinUrl(L.code)) + '</div>' +
+      '<div style="font-size:13px;color:var(--mut);text-align:center">Scan with another phone’s camera, or send the link. Up to ' + (MAX_PLAYERS - 1) + ' players can join.</div></div>' +
+      shareBlock() +
+      '<div style="display:flex;flex-direction:column;gap:10px"><div class="lab">PLAYERS</div>' + playerRow('host', '<span class="chip brass">HOST</span>') +
+      '<div class="card" style="background:none;box-shadow:none;border:1.5px dashed rgba(255,255,255,.2)"><div style="position:relative;width:28px;height:28px"><div class="hole" style="width:28px;height:28px"></div><div style="position:absolute;inset:0;border-radius:50%;border:2px solid var(--gold);animation:ring 1.6s ease-out infinite"></div></div><div style="flex:1;font-size:15px;color:#D4D4D8">Waiting for players</div><span style="color:var(--gold)">' + dots + '</span></div></div>' +
+      connBanner() + '</div>';
+  }
+  function scrLobby() {
+    var G = L.G, mine = P(me()), host = L.role === 'host';
+    var name = L.nameDraft !== null ? L.nameDraft : mine.name;
+    var toks = COLORS.map(function (c) {
+      var owner = G.order.filter(function (p) { return p !== me() && P(p).token === c; })[0], sel = c === mine.token;
+      return '<button class="tok' + (sel ? ' sel' : '') + '" data-a="token" data-c="' + c + '"' + (owner || mine.ready ? ' disabled' : '') + ' aria-pressed="' + sel + '" aria-label="' + CN[c] + (owner ? ', taken by ' + nm(owner) : '') + '"><div class="peg ' + c + '"></div><span>' + (owner ? (P(owner).name ? nm(owner) : 'Taken') : CN[c]) + '</span></button>';
+    }).join('');
+    var list = G.order.map(function (p) {
+      var x = P(p);
+      var right = x.ready ? I.check : '<span style="color:var(--mut);font-size:13px">' + (x.name ? 'Getting ready' : 'Choosing a name') + '</span>';
+      return playerRow(p, (p === 'host' ? '<span class="chip brass" style="font-size:10px">HOST</span>' : '') + right);
+    }).join('');
+    var canReady = cleanName(name).length > 0, allReady = lobbyReady(G), btns = '';
+    if (!mine.ready) btns = '<button class="btn btn-p" data-a="ready"' + (canReady ? '' : ' disabled') + '>' + (canReady ? 'I’m ready' : 'Enter a name first') + '</button>';
+    else if (host) btns = '<button class="btn btn-p" data-a="toSides"' + (allReady ? '' : ' disabled') + '>' + (allReady ? 'Everyone’s in: set up the game ' + I.arrow : (G.order.length < 2 ? 'Waiting for players to join' : 'Waiting for everyone to be ready')) + '</button><button class="linkbtn" data-a="unready">Change my name or colour</button>';
+    else btns = '<button class="btn btn-g" disabled>Waiting for ' + nm('host') + ' to continue ' + dots + '</button><button class="linkbtn" data-a="unready">Change my name or colour</button>';
+    return '<div class="scr" data-k="lobby" style="gap:18px">' +
+      '<div class="hdr"><div class="hl" style="font-size:14px">Game ' + esc(G.code) + '</div><div style="display:flex;align-items:center;gap:8px"><div class="chip" style="background:rgba(74,222,128,.12);color:#86EFAC;letter-spacing:0;font-weight:600;font-size:12px"><span style="width:7px;height:7px;border-radius:50%;background:#4ADE80"></span>' + G.order.length + ' player' + (G.order.length === 1 ? '' : 's') + '</div>' + helpBtn() + '</div></div>' +
+      connBanner() +
+      '<div style="display:flex;flex-direction:column;gap:10px"><h1 class="disp t" style="font-size:28px">What should we call you?</h1>' +
+      '<label for="name-in" class="lab" style="margin-top:6px">YOUR NAME</label><input id="name-in" class="namein" value="' + esc(name) + '" maxlength="14" autocomplete="nickname" enterkeyhint="done"' + (mine.ready ? ' readonly' : '') + '></div>' +
+      '<div style="display:flex;flex-direction:column;gap:12px"><div class="lab">YOUR COLOUR</div><div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px">' + toks + '</div></div>' +
+      '<div style="display:flex;flex-direction:column;gap:8px"><div style="display:flex;justify-content:space-between;align-items:center"><div class="lab">PLAYERS</div>' +
+      (host && G.order.length < MAX_PLAYERS ? '<button class="linkbtn" style="min-height:32px;font-size:14px;display:flex;align-items:center;gap:4px" data-a="invite">' + I.plus + 'Invite more</button>' : '') + '</div>' + list + '</div>' +
+      '<div class="bottom" style="flex-direction:column">' + btns + '</div></div>';
+  }
+  function scrSides() {
+    var G = L.G, host = L.role === 'host', rounds = G.order.length * G.rules.turns, r = G.rules, multi = G.order.length > 2;
+    var seg = function (key, vals, labels) {
+      return '<div class="segs">' + vals.map(function (v, i) {
+        var on = G.rules[key] === v;
+        return '<button class="seg' + (on ? ' on' : '') + '"' + (host ? ' data-a="rule" data-k="' + key + '" data-v="' + v + '"' : ' disabled') + ' aria-pressed="' + on + '">' + (labels ? labels[i] : v) + '</button>';
+      }).join('') + '</div>';
+    };
+    var sw = function (key, label) { var on = G.rules[key]; return '<button class="sw' + (on ? ' on' : '') + '" role="switch" aria-checked="' + on + '" aria-label="' + label + '"' + (host ? ' data-a="toggle" data-k="' + key + '"' : ' disabled') + '><i></i></button>'; };
+    var line = function (label, sub, ctrl) { return '<div style="display:flex;flex-direction:column;gap:8px"><div><div style="font-size:14px;color:#E4E4E7">' + label + '</div>' + (sub ? '<div style="font-size:12px;color:var(--dim);margin-top:2px;line-height:1.4">' + sub + '</div>' : '') + '</div>' + ctrl + '</div>'; };
+    var players = G.order.map(function (p) {
+      var first = G.firstMaker === p, x = P(p);
+      var right = (first ? '<span class="chip brass" style="font-size:10px">MAKES FIRST</span>' : '') +
+        (p === 'host' ? '' : (!x.connected ? (host ? '<button class="btn btn-g sm" style="width:auto;padding:0 10px" data-a="kick" data-p="' + p + '">Remove</button>' : '<span style="font-size:12px;color:#FCD34D">offline</span>') : (G.agreed[p] ? I.check : '<span style="color:var(--mut)">' + dots + '</span>')));
+      return '<div class="card" style="padding:4px 12px 4px 4px' + (first ? ';box-shadow:inset 0 0 0 2px var(--gold)' : '') + '"><button style="flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:44px;padding-left:8px;text-align:left"' + (host ? ' data-a="firstMaker" data-p="' + p + '"' : ' tabindex="-1"') + ' aria-pressed="' + first + '" aria-label="' + (x.name ? nm(p) : 'Player') + ' makes the code first"><div class="peg ' + x.token + '" style="width:28px;height:28px"></div><div style="flex:1;min-width:0;font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + who(p) + '</div></button>' + right + '</div>';
+    }).join('');
+    var bottom;
+    if (host) {
+      var waiting = G.order.filter(function (p) { return p !== 'host' && !G.agreed[p]; }).map(nm);
+      bottom = '<div style="text-align:center;font-size:14px;color:var(--mut);min-height:20px">' + (waiting.length ? 'Waiting for ' + waiting.join(', ') + ' to agree ' + dots : 'Everyone agrees') + '</div>' +
+        '<button class="btn btn-p" data-a="start"' + (sidesReady(G) ? '' : ' disabled') + '>Start the game</button>';
+    } else {
+      bottom = G.agreed[me()]
+        ? '<div style="display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;color:var(--mut)">' + I.check + 'You agreed. ' + nm('host') + ' starts the game.</div><button class="btn btn-g" data-a="agree" data-on="0">Change my mind</button>'
+        : '<div style="text-align:center;font-size:14px;color:var(--mut)">' + nm('host') + ' picks who starts and the settings</div><button class="btn btn-p" data-a="agree" data-on="1">I agree, let’s play</button>';
+    }
+    return '<div class="scr" data-k="sides">' +
+      '<div class="hdr"><div class="hl" style="font-size:14px">Game ' + esc(G.code) + '</div>' + helpBtn() + '</div>' + connBanner() +
+      '<div><h1 class="disp t">Who hides the code first?</h1><p class="sub">The Codemaker role then passes to the next player every round.</p></div>' +
+      '<div style="display:flex;flex-direction:column;gap:8px">' + players +
+      (host ? '<div style="display:flex;gap:8px"><button class="btn btn-g sm" data-a="toss">' + I.dice + 'Pick at random</button>' + (G.order.length < MAX_PLAYERS ? '<button class="btn btn-g sm" data-a="toLobby">' + I.plus + 'Add players</button>' : '') + '</div>' : '') + '</div>' +
+      '<div style="border-radius:20px;padding:16px;background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);display:flex;flex-direction:column;gap:16px">' +
+      '<div style="display:flex;align-items:center;justify-content:space-between"><div class="lab">SETTINGS</div><div style="font-size:12px;color:var(--mut2)">' + (host ? 'You choose' : nm('host') + ' chooses') + '</div></div>' +
+      line('Style', 'Everyone in this game sees the same style.', seg('style', ['noir', 'hacker'], ['Noir', 'Hacker'])) +
+      line('Turns as Codemaker', 'Each player · ' + rounds + ' rounds in total', seg('turns', [1, 2, 3])) +
+      (multi ? line('Codebreakers play on', r.mode === 'team' ? 'One shared board: Codebreakers take turns, one row each, and crack the code together.' : 'Their own board: everyone races to crack the same code.', seg('mode', ['own', 'team'], ['Own boards', 'One shared board'])) : '') +
+      (multi && r.mode === 'own' ? line('Round ends', r.finish === 'first' ? 'As soon as one Codebreaker cracks the code. The Codemaker scores only the winner’s guesses.' : 'When every Codebreaker has cracked the code or run out of rows.', seg('finish', ['all', 'first'], ['When all are done', 'First to crack'])) : '') +
+      line('Rows to crack the code', '', seg('rows', [8, 10, 12])) +
+      '<div style="display:flex;align-items:center;gap:12px;min-height:44px"><div style="flex:1"><div style="font-size:14px;color:#E4E4E7">Repeat colours in the code</div><div style="font-size:12px;color:var(--dim);margin-top:2px">4 positions · 6 colours</div></div>' + sw('repeats', 'Repeat colours in the code') + '</div>' +
+      line('Score check', r.check === 'each' ? 'A wrong score can’t be handed back, and everyone sees it was corrected. The app only says it’s wrong, not why.' : (r.check === 'reveal' ? 'Mistakes are shown when the code is revealed.' : 'Nothing is checked: the Codemaker is trusted.'), seg('check', ['off', 'reveal', 'each'], ['Off', 'At reveal', 'Every guess'])) +
+      (r.check === 'each' ? line('Penalty for a wrong score', 'Taken off the Codemaker for every wrong attempt', seg('penalty', [1, 2, 3], ['1 pt', '2 pts', '3 pts'])) : '') +
+      line('Hints per player', 'For the whole game. A hint explains one of your earlier key pegs, e.g. “guess 3, position 2 was right”. It never reveals a colour you haven’t played.', seg('hints', [0, 1, 2, 3, 5], ['Off', '1', '2', '3', '5'])) +
+      (r.hints ? line('Hint cost', 'Points taken off the player who asks', seg('hintCost', [1, 2, 3], ['1 pt', '2 pts', '3 pts'])) : '') +
+      '</div><div class="bottom" style="flex-direction:column">' + bottom + '</div></div>';
+  }
+  function scrIntro() {
+    var G = L.G, R = G.round, maker = R.maker, brs = crackers(), total = totalRounds();
+    var rain = '';
+    for (var i = 0; i < 14; i++) {
+      var size = 18 + ((i * 7) % 4) * 6;
+      rain += '<div class="peg rain ' + COLORS[i % 6] + '" style="left:' + ((i * 53 + 17) % 92) + '%;width:' + size + 'px;height:' + size + 'px;animation-delay:' + (((i * 37) % 24) / 10) + 's;--r:' + ((i % 2 ? 1 : -1) * (120 + i * 25)) + 'deg"></div>';
+    }
+    var makerCard = '<div class="wood" style="border-radius:20px;padding:16px;display:flex;align-items:center;gap:14px;animation:inL .55s cubic-bezier(.2,.8,.3,1.2) 3.6s both"><div class="peg ' + tok(maker) + '" style="width:44px;height:44px"></div><div style="flex:1;min-width:0"><div style="font-size:18px;font-weight:700">' + who(maker) + '</div><div style="font-size:14px;color:var(--wink);margin-top:2px">Hide' + (maker === me() ? '' : 's') + ' the code</div></div>' + roleChip(true) + '</div>';
+    var sub = R.mode === 'team' ? 'One shared board, taking turns: ' + brs.map(who).join(' → ') : G.rules.rows + ' rows' + (brs.length > 1 ? ', each on their own board' + (G.rules.finish === 'first' ? '. First to crack wins' : '') : ' to crack it');
+    var brCard = '<div class="wood" style="border-radius:20px;padding:16px;display:flex;align-items:center;gap:14px;animation:inR .55s cubic-bezier(.2,.8,.3,1.2) 3.8s both"><div style="display:flex">' + brs.map(function (p, i) { return '<div class="peg ' + tok(p) + '" style="width:' + (brs.length > 1 ? 34 : 44) + 'px;height:' + (brs.length > 1 ? 34 : 44) + 'px;' + (i ? 'margin-left:-10px;' : '') + 'box-shadow:0 0 0 3px #141418"></div>'; }).join('') + '</div><div style="flex:1;min-width:0"><div style="font-size:18px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + brs.map(who).join(', ') + '</div><div style="font-size:14px;color:var(--wink);margin-top:2px">' + sub + '</div></div>' + roleChip(false) + '</div>';
+    var title = R.n === 1 ? 'Let the<br>cracking begin' : (R.n === total ? 'Final<br>round' : 'A fresh<br>code');
+    var next = G.makers[R.n];
+    var swapLine = next ? 'Next round ' + (next === me() ? 'you make' : nm(next) + ' makes') + ' the code' : 'Last round: every point counts';
+    return '<div class="scr" data-k="intro' + gk() + '" style="padding-bottom:calc(24px + env(safe-area-inset-bottom))">' +
+      '<div style="position:absolute;inset:0;pointer-events:none;overflow:hidden" aria-hidden="true">' + rain + '</div>' +
+      '<div style="position:absolute;left:0;right:0;top:28%;display:flex;justify-content:center;animation:out .45s ease 3s forwards" aria-hidden="true"><div class="wood" style="position:relative;width:220px;height:220px;border-radius:50%;display:flex;align-items:center;justify-content:center"><div class="dialring"></div><div class="dialmark"></div><div class="cdn disp" style="animation-delay:0s">3</div><div class="cdn disp" style="animation-delay:1s">2</div><div class="cdn disp" style="animation-delay:2s">1</div></div></div>' +
+      '<div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:16px;position:relative;z-index:1">' +
+      '<div style="text-align:center;animation:rise .5s ease 3.25s both"><div style="font:700 13px Inter,sans-serif;letter-spacing:.2em;color:var(--gold)">ROUND ' + R.n + ' OF ' + total + '</div><div class="disp" style="font-size:44px;font-weight:800;line-height:1.05;margin-top:10px">' + title + '</div></div>' +
+      makerCard + brCard +
+      '<div style="display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;color:var(--mut);text-align:center;animation:rise .5s ease 4.05s both"><span style="color:var(--gold);display:flex">' + I.swap + '</span>' + swapLine + '</div></div>' +
+      '<div style="animation:rise .5s ease 4.3s both;position:relative;z-index:1"><button class="btn btn-p" data-a="introDone">To the board</button></div></div>';
+  }
+  function scrMakerSet() {
+    var G = L.G, R = G.round, next = R.secret.indexOf(null), cnt = R.secret.filter(Boolean).length, brs = crackers();
+    var slots = '', labels = '';
+    for (var i = 0; i < 4; i++) {
+      var c = R.secret[i];
+      slots += '<button class="hole" data-a="unsecret" data-i="' + i + '" aria-label="' + (c ? CN[c] + ' in position ' + (i + 1) + ', tap to remove' : 'Position ' + (i + 1) + ', empty') + '" style="width:62px;height:62px' + (i === next ? ';box-shadow:inset 0 2px 4px rgba(0,0,0,.85),0 0 0 2px rgba(var(--goldrgb),.85)' : '') + '">' + (c ? pegEl(c, gk() + ':s' + i + ':' + c) : '') + '</button>';
+      labels += '<div style="width:62px;text-align:center;font:600 11px Inter,sans-serif;color:var(--wink);opacity:.75">' + (i + 1) + '</div>';
+    }
+    var used = function (c) { return !G.rules.repeats && R.secret.indexOf(c) >= 0; };
+    return '<div class="scr" data-k="makerset' + gk() + '">' + gameHdr('Round ' + R.n + '/' + totalRounds() + ' ' + roleChip(true)) + connBanner() +
+      '<div><h1 class="disp t">Set your secret code</h1><p class="sub">Tap a colour to drop it into the next position. Tap a placed peg to take it back out.</p></div>' +
+      '<div class="wood" style="border-radius:24px;padding:0 0 18px;overflow:hidden"><div class="tape" style="height:46px;display:flex;align-items:center;justify-content:center"><span class="tag">' + I.eyeoff + '<span class="tn">CLASSIFIED · BEHIND THE SHIELD</span><span class="th">ENCRYPTED · BEHIND THE FIREWALL</span></span></div>' +
+      '<div style="display:flex;justify-content:center;gap:16px;padding:20px 0 6px">' + slots + '</div><div style="display:flex;justify-content:center;gap:16px">' + labels + '</div></div>' +
+      '<div style="display:flex;flex-direction:column;gap:10px"><div style="display:flex;justify-content:space-between;align-items:baseline"><div class="lab">PEGS</div><div style="font-size:12px;color:var(--dim)">' + (G.rules.repeats ? 'Repeat colours allowed' : 'Each colour once') + '</div></div>' +
+      trayHtml({ action: 'secret', label: 'Drop', disabled: function (c) { return used(c) || next < 0; } }) + '</div>' +
+      '<div class="card"><div style="display:flex">' + brs.map(function (p, i) { return '<div class="peg ' + tok(p) + '" style="width:24px;height:24px;' + (i ? 'margin-left:-8px;' : '') + '"></div>'; }).join('') + '</div><div style="flex:1;font-size:14px;line-height:1.4;color:#D4D4D8">' + (brs.length === 1 ? nm(brs[0]) + ' sees' : brs.length + ' Codebreakers see') + ' pegs go in behind the shield, never their colours.</div><div style="font:700 14px Inter,sans-serif;color:var(--gold)">' + cnt + '/4</div></div>' +
+      '<div class="bottom"><button class="btn btn-g" data-a="randomSecret" style="width:120px;flex:none">' + I.dice + 'Random</button>' +
+      '<button class="btn btn-p" data-a="lock"' + (cnt === 4 ? '' : ' disabled') + '>' + (cnt === 4 ? I.lock + 'Lock it in' : 'Fill all 4 positions') + '</button></div></div>';
+  }
+  function scrBreakerWaitCode() {
+    var G = L.G, R = G.round, bid = myBid();
+    return '<div class="scr" data-k="bwait' + gk() + '">' + gameHdr('Round ' + R.n + '/' + totalRounds() + ' ' + roleChip(false)) + connBanner() +
+      boardHtml(R.boards[bid], bid, {}) + trayHtml({ dim: true, msg: 'Waiting for the shield ' + dots }) + '</div>';
+  }
+  function othersStrip() {
+    var G = L.G, R = G.round;
+    if (R.mode === 'team') {
+      var b = R.boards.team, tp = turnPid(R, 'team');
+      return '<div style="display:flex;flex-wrap:wrap;gap:6px">' + crackers().map(function (p) {
+        var on = p === tp && b.state === 'guessing';
+        return '<div class="chip" style="letter-spacing:0;font-weight:600;font-size:12px;' + (on ? 'background:#FAFAFA;color:#09090B' : 'background:rgba(255,255,255,.06);color:var(--mut)') + '"><span class="peg ' + tok(p) + '" style="width:12px;height:12px"></span>' + who(p) + (on ? ': playing' : '') + '</div>';
+      }).join('') + '</div>';
+    }
+    var others = crackers().filter(function (p) { return p !== me(); });
+    if (!others.length) return '';
+    return '<div style="display:flex;flex-wrap:wrap;gap:6px">' + others.map(function (p) {
+      var x = R.boards[p];
+      if (!x) return '';
+      var used = x.summary ? x.used : x.guesses.length;
+      var st = x.state === 'done' ? (x.cracked ? 'cracked in ' + used : (x.stopped ? 'stopped' : 'out of rows')) : (x.state === 'scoring' ? 'being scored' : 'guess ' + (used + 1));
+      return '<div class="chip" style="background:rgba(255,255,255,.06);color:var(--mut);letter-spacing:0;font-weight:600;font-size:12px"><span class="peg ' + tok(p) + '" style="width:12px;height:12px"></span>' + nm(p) + ': ' + st + '</div>';
+    }).join('') + '</div>';
+  }
+  function hintButton(b) {
+    var G = L.G;
+    if (!G.rules.hints) return '';
+    var left = hintsLeft(), can = left > 0 && b.guesses.length > 0;
+    return '<button class="btn btn-g sm" data-a="hintMenu" style="width:auto;padding:0 12px;flex:none;min-height:36px;font-size:13px"' + (can ? '' : ' disabled') + '>' + I.bulb + (left > 0 ? 'Hint · ' + left + ' left' : 'No hints left') + '</button>';
+  }
+  function scrBreakerGuess() {
+    var G = L.G, R = G.round, bid = myBid(), b = R.boards[bid], full = b.cur.every(Boolean), k = b.guesses.length + 1;
+    var hint = L.held ? 'Holding ' + CN[L.held] + ': tap a position in row ' + k : (R.mode === 'team' ? 'Your turn! ' : '') + 'Pick up a peg, then tap a position.';
+    return '<div class="scr" data-k="bguess' + gk() + '">' + gameHdr('Guess ' + k + '/' + G.rules.rows + ' ' + roleChip(false)) + connBanner() + othersStrip() +
+      boardHtml(b, bid, { interactive: true }) +
+      '<div style="display:flex;align-items:center;gap:10px;min-height:36px"><div class="hint" style="flex:1;text-align:left">' + hint + '</div>' + hintButton(b) + '</div>' +
+      trayHtml({ action: 'pick', held: L.held }) +
+      '<div class="bottom"><button class="btn btn-g" data-a="clearRow" style="width:110px;flex:none">Clear row</button>' +
+      '<button class="btn btn-p" data-a="handOver"' + (full ? '' : ' disabled') + '>' + (full ? 'Hand board to ' + nm(R.maker) + ' ' + I.arrow : 'Fill all 4 positions') + '</button></div></div>';
+  }
+  function scrTeamWait() {
+    var G = L.G, R = G.round, b = R.boards.team, tp = turnPid(R, 'team'), k = b.guesses.length + 1;
+    var log = b.log.length ? esc(b.log[0]) : nm(tp) + ' is thinking…';
+    return '<div class="scr" data-k="tteam' + gk() + '">' + gameHdr('Guess ' + k + '/' + G.rules.rows + ' ' + roleChip(false)) + connBanner() + othersStrip() +
+      '<div class="banner live"><span class="ldot"></span><div class="grow" style="font-size:15px;font-weight:600">' + nm(tp) + ' is placing guess ' + k + '</div><span style="font:700 11px Inter,sans-serif;letter-spacing:.1em;color:#93C5FD">LIVE</span></div>' +
+      boardHtml(b, 'team', {}) +
+      '<div style="display:flex;align-items:center;gap:10px;min-height:36px"><div class="hint" style="flex:1;text-align:left">' + log + '</div>' + hintButton(b) + '</div>' +
+      trayHtml({ dim: true, msg: 'Your turn comes after ' + nm(tp) }) + '</div>';
+  }
+  function queue() {
+    var R = L.G.round;
+    return boardIds().filter(function (id) { return R.boards[id].state === 'scoring'; }).sort(function (a, b) { return R.boards[a].q - R.boards[b].q; });
+  }
+  function scrBreakerWaitScore() {
+    var G = L.G, R = G.round, bid = myBid(), b = R.boards[bid], k = b.guesses.length + 1, big = '', cnt = { b: 0, w: 0 }, rk = gk() + ':' + bid + ':r' + b.guesses.length;
+    for (var i = 0; i < 4; i++) {
+      var kk = b.keys[i];
+      big += '<div class="hole" style="width:24px;height:24px">' + (kk ? '<div class="peg ' + (kk === 'b' ? 'kb' : 'kp') + anim(rk + ':B' + kk + cnt[kk]) + '" data-k="' + rk + ':B' + kk + (cnt[kk]++) + '"></div>' : '') + '</div>';
+    }
+    var q = queue(), ahead = q.indexOf(bid) > 0 ? q[0] : null;
+    var line = ahead ? nm(R.maker) + ' is scoring ' + boardName(ahead) + '’s guess first. Yours is next.' : 'You see each key peg the moment it’s placed.';
+    var title = (R.mode === 'team' ? 'The team’s' : 'Your') + ' guess ' + k + ' is being scored';
+    return '<div class="scr" data-k="bscore' + gk() + '">' + gameHdr('Guess ' + k + '/' + G.rules.rows + ' ' + roleChip(false)) + connBanner() + othersStrip() +
+      boardHtml(b, bid, { blue: true }) +
+      '<div class="card" style="background:rgba(96,165,250,.1);border-radius:20px;padding:14px 16px;gap:16px"><div class="tray" style="border-radius:14px;padding:6px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px" aria-hidden="true">' + big + '</div>' +
+      '<div style="flex:1"><div style="display:flex;align-items:center;gap:8px;font-size:16px;font-weight:700;color:var(--ink)">' + title + ' <span style="color:#93C5FD">' + dots + '</span></div><div style="font-size:13px;line-height:1.4;color:var(--mut);margin-top:4px">' + line + '</div></div></div>' +
+      trayHtml({ dim: true, msg: 'The board is with ' + nm(R.maker) }) + '</div>';
+  }
+  function scrBreakerDone() {
+    var G = L.G, R = G.round, bid = myBid(), b = R.boards[bid];
+    var others = boardIds().filter(function (id) { return id !== bid && R.boards[id].state !== 'done'; });
+    return '<div class="scr" data-k="bdone' + gk() + '">' + gameHdr('Round ' + R.n + '/' + totalRounds() + ' ' + roleChip(false)) + connBanner() +
+      '<div style="text-align:center;padding:6px 0;animation:rise .5s ease both"><div class="disp" style="font-size:34px;font-weight:800;line-height:1.1">' + (b.cracked ? 'Cracked on guess ' + b.guesses.length + '!' : (b.stopped ? 'Too late!' : 'Out of rows')) + '</div>' +
+      '<p class="sub" style="margin-top:8px">' + (others.length ? 'Waiting for ' + others.map(boardName).join(', ') + ' to finish ' + dots : 'Revealing the code ' + dots) + '</p></div>' +
+      othersStrip() + boardHtml(b, bid, {}) + '</div>';
+  }
+  function scrMakerWatch() {
+    var G = L.G, R = G.round, ids = boardIds();
+    var active = ids.filter(function (id) { return R.boards[id].state !== 'done'; });
+    var sel = L.watch && R.boards[L.watch] ? L.watch : (active[0] || ids[0]);
+    var b = R.boards[sel], k = b.guesses.length + 1, placer = turnPid(R, sel);
+    var tabs = ids.length > 1 ? '<div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:2px">' + ids.map(function (id) {
+      var x = R.boards[id], st = x.state === 'done' ? (x.cracked ? '✓ ' + x.guesses.length : '✗') : 'guess ' + (x.guesses.length + 1);
+      return '<button data-a="watch" data-p="' + id + '" aria-pressed="' + (id === sel) + '" style="flex:none;display:flex;align-items:center;gap:6px;padding:8px 12px;border-radius:999px;font:600 13px Inter,sans-serif;' + (id === sel ? 'background:#FAFAFA;color:#09090B' : 'background:rgba(255,255,255,.06);color:var(--ink)') + '"><span class="peg ' + tok(id) + '" style="width:14px;height:14px"></span>' + nm(id) + ' · ' + st + '</button>';
+    }).join('') + '</div>' : (R.mode === 'team' ? othersStrip() : '');
+    var status = b.state === 'done' ? (b.cracked ? (sel === 'team' ? 'The team' : nm(sel)) + ' cracked it on guess ' + b.guesses.length : (sel === 'team' ? 'The team' : nm(sel)) + ' ran out of rows') : nm(placer) + ' is placing guess ' + k;
+    var log = b.log.length ? b.log.map(function (s, i) { return '<div style="font-size:14px;' + (i === 0 ? 'color:var(--ink);font-weight:600' : 'color:var(--mut)') + '">' + esc(s) + '</div>'; }).join('') : '<div style="font-size:14px;color:var(--mut)">Nothing placed yet</div>';
+    var hintNote = (R.mode === 'team' ? R.crackers : [sel]).map(function (p) { var n = G.hintCount && G.hintCount[p]; return n ? nm(p) + ' has used ' + n + ' hint' + (n > 1 ? 's' : '') + ' this game' : ''; }).filter(Boolean).join(' · ');
+    return '<div class="scr" data-k="mwatch' + gk() + '">' + gameHdr('Round ' + R.n + '/' + totalRounds() + ' ' + roleChip(true)) + connBanner() + tabs +
+      '<div class="banner live"><span class="ldot"' + (b.state === 'done' ? ' style="animation:none;background:#4ADE80"' : '') + '></span><div class="grow" style="font-size:15px;font-weight:600">' + status + '</div>' + (b.state === 'done' ? '' : '<span style="font:700 11px Inter,sans-serif;letter-spacing:.1em;color:#93C5FD">LIVE</span>') + '</div>' +
+      boardHtml(b, sel, {}) +
+      '<div class="card" style="flex-direction:column;align-items:stretch;gap:6px"><div class="lab" style="font-size:11px">LIVE FROM ' + (R.mode === 'team' ? 'THE CODEBREAKERS' : nmU(sel)) + '</div>' + log + (hintNote ? '<div style="font-size:13px;color:#FCD34D">' + hintNote + '</div>' : '') + '</div></div>';
+  }
+  function scrMakerScore() {
+    var G = L.G, R = G.round, q = queue(), sel = q[0], b = R.boards[sel], k = b.guesses.length + 1, placer = turnPid(R, sel), many = R.crackers.length > 1;
+    var row = function (pegs) { return pegs.map(function (c) { return '<div class="hole" style="width:46px;height:46px">' + (c ? '<div class="peg ' + c + '"></div>' : '') + '</div>'; }).join(''); };
+    var kh = '', rk = gk() + ':' + sel + ':r' + b.guesses.length, cnt = { b: 0, w: 0 };
+    for (var i = 0; i < 4; i++) {
+      var kk = b.keys[i], inner = '';
+      if (kk) { var key = rk + ':K' + kk + (cnt[kk]++); inner = '<div class="peg ' + (kk === 'b' ? 'kb' : 'kp') + anim(key) + '" data-k="' + key + '" style="width:26px;height:26px"></div>'; }
+      kh += '<button data-a="unkey" data-i="' + i + '" aria-label="' + (kk ? (kk === 'b' ? 'Gold' : 'White') + ' key peg, tap to remove' : 'Empty score spot') + '" style="width:52px;height:52px;display:flex;align-items:center;justify-content:center"' + (kk ? '' : ' tabindex="-1"') + '><div class="hole" style="width:32px;height:32px">' + inner + '</div></button>';
+    }
+    var nb = count(b.keys, 'b'), last = b.guesses.length + 1 >= G.rules.rows, full = b.keys.length >= 4;
+    var label = nb === 4 ? '4 gold: code cracked' : (last ? 'Last row: hand it back' : 'Hand the board back' + (many ? '' : ' to ' + nm(placer)) + ' ' + I.arrow);
+    var fail = b.check ? '<div class="banner warn" style="animation:rise .25s ease both">' + I.warn + '<div class="grow"><b>That score isn’t right.</b> Check every peg against your code again. Each wrong attempt costs you ' + pts(G.rules.penalty) + ', and everyone will see it was corrected.</div></div>' : '';
+    var also = q.length > 1 ? '<div style="font-size:13px;color:var(--mut);text-align:center">Also waiting: ' + q.slice(1).map(boardName).join(', ') + '</div>' : '';
+    var checkNote = G.rules.check === 'each' ? ' The app checks your score before it’s handed back.' : ' Nothing is checked for you: you’re the judge.';
+    return '<div class="scr" data-k="mscore' + gk() + ':' + sel + ':' + k + '">' + gameHdr('Round ' + R.n + '/' + totalRounds() + ' ' + roleChip(true)) + connBanner() +
+      '<div><h1 class="disp t">' + (many ? 'Score ' + nm(placer) + '’s guess ' + k : 'Score guess ' + k) + '</h1><p class="sub">Place one key peg for every match.' + checkNote + '</p></div>' + fail +
+      '<div class="wood" style="border-radius:22px;padding:14px 16px;display:flex;flex-direction:column;gap:10px">' +
+      '<div style="display:flex;align-items:center;gap:12px"><div style="width:52px;font:600 12px Inter,sans-serif;color:var(--wink);overflow:hidden;text-overflow:ellipsis">' + nm(placer) + '</div><div style="flex:1;display:flex;justify-content:space-between">' + row(b.cur) + '</div></div>' +
+      '<div class="brass" style="height:4px;border-radius:2px;margin-left:64px"></div>' +
+      '<div style="display:flex;align-items:center;gap:12px"><div style="width:52px;font:600 12px Inter,sans-serif;color:var(--wink)">Your code</div><div style="flex:1;display:flex;justify-content:space-between">' + row(R.secret) + '</div></div></div>' +
+      '<div class="wood" style="border-radius:22px;padding:16px;display:flex;gap:16px;align-items:stretch">' +
+      '<div style="display:flex;flex-direction:column;align-items:center;gap:8px"><div class="lab" style="font-size:11px">YOUR SCORE</div><div class="tray" style="border-radius:18px;padding:8px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px">' + kh + '</div><button data-a="clearKeys" style="height:32px;font:600 13px Inter,sans-serif;color:var(--gold)">Clear all</button></div>' +
+      '<div style="flex:1;display:flex;flex-direction:column;gap:8px"><div class="lab" style="font-size:11px">KEY PEGS</div>' +
+      '<button class="tray" data-a="key" data-k="b"' + (full ? ' disabled' : '') + ' style="flex:1;border-radius:16px;padding:10px 12px;display:flex;align-items:center;gap:10px;text-align:left' + (full ? ';opacity:.5' : '') + '"><div class="peg kb" style="width:28px;height:28px"></div><div><div style="font:700 14px Inter,sans-serif;color:var(--gold2)">Gold</div><div style="font-size:12px;line-height:1.3;color:#D4D4D8">Right colour, right position</div></div></button>' +
+      '<button class="tray" data-a="key" data-k="w"' + (full ? ' disabled' : '') + ' style="flex:1;border-radius:16px;padding:10px 12px;display:flex;align-items:center;gap:10px;text-align:left' + (full ? ';opacity:.5' : '') + '"><div class="peg kp" style="width:28px;height:28px"></div><div><div style="font:700 14px Inter,sans-serif;color:#FFFFFF">White</div><div style="font-size:12px;line-height:1.3;color:#D4D4D8">Right colour, wrong position</div></div></button></div></div>' +
+      '<div style="font-size:13px;line-height:1.45;color:var(--dim);text-align:center">Key-peg order doesn’t matter. Leave a spot empty for no match. ' + (R.mode === 'team' ? 'The Codebreakers see' : nm(placer) + ' sees') + ' each key peg as you place it.</div>' + also +
+      '<div class="bottom"><button class="btn btn-p" data-a="handBack" data-b="' + sel + '">' + label + '</button></div></div>';
+  }
+  function focusBoard() { var R = L.G.round, mine = myBid(); return mine && R.boards[mine] ? mine : boardIds()[0] || null; }
+  function resultLine(id, x) {
+    var R = L.G.round, res = R.result || {}, main = x.cracked ? (res.firstWin === id ? 'Cracked it first, on guess ' + x.used : 'Cracked on guess ' + x.used) : (x.stopped ? 'Stopped after ' + x.used + ' guess' + (x.used === 1 ? '' : 'es') + ': ' + who(res.firstWin) + ' was first' : 'Not cracked');
+    var fixed = x.fixed ? ' · ' + x.fixed + ' score' + (x.fixed > 1 ? 's' : '') + ' corrected' : '';
+    var icon = id === 'team' ? '<div style="display:flex">' + crackers().map(function (p, i) { return '<div class="peg ' + tok(p) + '" style="width:22px;height:22px;' + (i ? 'margin-left:-8px;' : '') + '"></div>'; }).join('') + '</div>' : '<div class="peg ' + tok(id) + '" style="width:26px;height:26px"></div>';
+    var name = id === 'team' ? 'Team (' + crackers().map(who).join(', ') + ')' : who(id);
+    return '<div class="card" style="padding:10px 12px">' + icon + '<div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + name + '</div><div style="font-size:13px;color:var(--mut);margin-top:2px">' + main + fixed + '</div></div><div style="font:700 14px Inter,sans-serif;color:var(--gold2);white-space:nowrap">' + (x.pts ? '+' + x.pts + ' to ' + (R.maker === me() ? 'you' : nm(R.maker)) : '—') + '</div></div>';
+  }
+  function scrReveal() {
+    var G = L.G, R = G.round, res = R.result, maker = R.maker, total = totalRounds();
+    var ids = Object.keys(res.results), single = ids.length === 1 ? res.results[ids[0]] : null;
+    var code = R.secret.map(function (c, i) { return '<div class="hole" style="width:54px;height:54px"><div class="peg ' + c + '" style="width:46px;height:46px;animation:pop .45s cubic-bezier(.3,.7,.4,1.4) ' + (1.05 + i * 0.12).toFixed(2) + 's both"></div></div>'; }).join('');
+    var fb = focusBoard(), rows = '';
+    if (fb && R.boards[fb]) {
+      var gs = R.boards[fb].guesses;
+      for (var r = gs.length - 1; r >= Math.max(0, gs.length - 3); r--) {
+        var g = gs[r];
+        rows += '<div class="row" style="height:36px"><div class="rn' + (g.fixed ? ' fx' : '') + '">' + (r + 1) + (g.fixed ? '!' : '') + '</div><div class="pegs">' + g.pegs.map(function (c) { return '<div class="hole"><div class="peg ' + c + '"></div></div>'; }).join('') + '</div><div class="keys">' + [0, 1, 2, 3].map(function (i) { var k = g.keys[i]; return '<div class="khole">' + (k ? '<div class="peg ' + (k === 'b' ? 'kb' : 'kp') + '"></div>' : '') + '</div>'; }).join('') + '</div></div>';
+      }
+    }
+    var whose = maker === me() ? 'your' : nm(maker) + '’s', head, sub;
+    if (single) {
+      head = single.cracked ? 'Cracked on<br>guess ' + single.used + '!' : 'Never<br>cracked!';
+      sub = single.cracked ? (ids[0] === 'team' ? 'The team broke ' : who(ids[0]) + ' broke ') + whose + ' code.' : (maker === me() ? 'Your' : nm(maker) + '’s') + ' code survived all ' + G.rules.rows + ' rows.';
+    } else {
+      var cr = ids.filter(function (p) { return res.results[p].cracked; }).length;
+      head = res.firstWin ? (res.firstWin === me() ? 'You cracked<br>it first!' : nm(res.firstWin) + '<br>cracked it first!') : (cr === ids.length ? 'Everyone<br>cracked it!' : (cr === 0 ? 'Nobody<br>cracked it!' : cr + ' of ' + ids.length + '<br>cracked it'));
+      sub = res.firstWin ? 'First to crack wins: round over' : 'Round ' + R.n + ' results';
+    }
+    var checks = '';
+    if (G.rules.check === 'reveal') {
+      var wrong = ids.filter(function (p) { return res.results[p].wrong.length; });
+      checks = !wrong.length
+        ? '<div style="display:flex;align-items:center;gap:10px;padding:0 4px;font-size:14px;color:var(--mut)">' + I.check + 'Score check: every row was scored correctly</div>'
+        : wrong.map(function (p) { var w = res.results[p].wrong; return '<div class="banner warn">' + I.warn + '<div class="grow">Score check: ' + (ids.length > 1 ? boardName(p) + '’s row' : 'row') + (w.length > 1 ? 's ' : ' ') + w.join(', ').replace(/, (\d+)$/, ' and $1') + (w.length > 1 ? ' were' : ' was') + ' scored wrong</div></div>'; }).join('');
+    }
+    var penLine = res.penalty ? '<div class="banner warn">' + I.warn + '<div class="grow">' + (maker === me() ? 'You' : nm(maker)) + ' corrected wrong scores this round (' + fmt(-res.penalty) + ')</div></div>' : '';
+    var net = res.makerPts - (res.penalty || 0);
+    var anyCracked = ids.some(function (p) { return res.results[p].cracked; });
+    var stamp = '<div class="stamp' + (anyCracked ? '' : ' gold') + '" style="position:relative;display:inline-block;margin-top:12px;font-size:26px;animation-delay:2.1s">' + (anyCracked ? '<span class="tn">Cracked</span><span class="th">Access granted</span>' : '<span class="tn">Unbroken</span><span class="th">Access denied</span>') + '</div>';
+    return '<div class="scr" data-k="reveal' + gk() + '" style="gap:14px">' +
+      '<div class="hdr"><span class="hl">Round ' + R.n + '/' + total + ' · finished</span>' + scorePill() + '</div>' + connBanner() +
+      '<div class="wood" style="border-radius:24px;padding:0 14px 10px;overflow:hidden;display:flex;flex-direction:column;gap:2px;--hs:28px">' +
+      '<div style="position:relative;margin:0 -14px 8px;height:96px;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;gap:18px">' +
+      '<div style="position:absolute;left:50%;top:50%;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:3px solid rgba(253,224,71,.7);animation:burst .9s ease-out 1.1s both"></div>' + code +
+      '<div class="tape" style="position:absolute;inset:10px;border-radius:14px;display:flex;align-items:center;justify-content:center;animation:lift .9s cubic-bezier(.5,0,.4,1) .4s both"><span class="tag">' + I.lock + '<span class="tn">CLASSIFIED</span><span class="th">ENCRYPTED</span></span></div></div>' + rows + '</div>' +
+      '<div style="text-align:center;animation:rise .5s ease 1.6s both"><div class="disp" style="font-size:38px;font-weight:800;line-height:1.05">' + head + '</div><p style="margin:8px 0 0;font-size:15px;color:var(--mut)">' + sub + '</p>' + stamp + '</div>' +
+      '<div style="display:flex;flex-direction:column;gap:8px;animation:rise .5s ease 2s both">' +
+      '<div class="card" style="border-radius:18px;padding:14px 16px"><div class="peg ' + tok(maker) + '" style="width:32px;height:32px"></div><div style="flex:1"><div style="font-size:16px;font-weight:700">' + (maker === me() ? 'You earn ' : nm(maker) + ' earns ') + pts(net) + '</div><div style="font-size:13px;color:var(--mut);margin-top:2px">' + (res.firstWin ? 'One per guess the winner needed' : 'One per guess used, +1 for each board that never cracked it') + (res.penalty ? ', ' + fmt(-res.penalty) + ' for wrong scores' : '') + '</div></div><div class="brass disp" style="width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;animation:badge .5s cubic-bezier(.3,.7,.4,1.3) 2.4s both">' + (net >= 0 ? '+' : '') + fmt(net) + '</div></div>' +
+      ids.map(function (id) { return resultLine(id, res.results[id]); }).join('') + penLine + checks + '</div>' +
+      '<div class="bottom" style="animation:rise .5s ease 2.6s both"><button class="btn btn-p" data-a="revealDone">' + (R.n >= total ? 'See the final score' : 'Next round') + '</button></div></div>';
+  }
+  function scrBetween() {
+    var G = L.G, R = G.round, res = R.result, maker = R.maker, nextMaker = G.makers[R.n];
+    var sorted = G.order.slice().sort(function (a, b) { return (G.scores[b] || 0) - (G.scores[a] || 0); });
+    var mine = ((G.hintLog && G.hintLog[me()]) || []).filter(function (h) { return h.n === R.n && h.kind !== 'nothing'; }).length;
+    var delta = function (p) { return p === maker ? res.makerPts - (res.penalty || 0) : (p === me() ? -mine * G.rules.hintCost : 0); };
+    var board = sorted.map(function (p, i) {
+      var d = delta(p);
+      return '<div style="display:flex;align-items:center;gap:10px;min-height:40px' + (i ? ';border-top:1px solid rgba(255,255,255,.06)' : '') + '"><div style="width:18px;font:700 13px Inter,sans-serif;color:var(--mut)">' + (i + 1) + '</div><div class="peg ' + tok(p) + '" style="width:22px;height:22px"></div><div style="flex:1;font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + who(p) + '</div>' +
+        (d ? '<div class="' + (d > 0 ? 'brass' : '') + '" style="padding:3px 7px;border-radius:999px;font:800 12px Inter,sans-serif;' + (d > 0 ? '' : 'background:rgba(248,113,113,.15);color:#FCA5A5;') + 'animation:badge .45s ease 2.4s both">' + (d > 0 ? '+' : '') + fmt(d) + '</div>' : '') +
+        '<div class="disp" style="font-size:22px;font-weight:800;min-width:30px;text-align:right">' + fmt(G.scores[p]) + '</div></div>';
+    }).join('');
+    var meReady = G.nextReady[me()], readyCount = G.order.filter(function (p) { return G.nextReady[p]; }).length;
+    var btn = meReady ? '<button class="btn btn-g" disabled>Waiting for the others ' + dots + '</button>' : '<button class="btn btn-p" data-a="nextReady">I’m ready</button>';
+    var face = function (p, label) { return '<div style="display:flex;align-items:center;gap:14px;height:100%;padding:0 18px"><div class="peg ' + tok(p) + '" style="width:52px;height:52px"></div><div style="flex:1;min-width:0"><div style="font:700 11px Inter,sans-serif;letter-spacing:.14em;color:var(--mut)">' + label + '</div><div class="disp" style="font-size:24px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + who(p) + '</div></div><span class="chip brass">CODEMAKER</span></div>'; };
+    return '<div class="scr" data-k="between' + gk() + '" style="gap:16px">' + connBanner() +
+      '<div style="text-align:center;padding-top:10px;animation:rise .4s ease both"><div style="font:700 13px Inter,sans-serif;letter-spacing:.2em;color:var(--gold)">ROUND ' + R.n + ' COMPLETE</div><div class="disp" style="font-size:30px;font-weight:800;margin-top:8px">Roles flip</div></div>' +
+      '<div class="flip"><div class="face ff wood">' + face(maker, 'ROUND ' + R.n) + '</div><div class="face fb wood" style="box-shadow:0 0 0 2px var(--gold),0 16px 36px rgba(0,0,0,.5)">' + face(nextMaker, 'ROUND ' + (R.n + 1)) + '</div></div>' +
+      '<div style="text-align:center;font-size:14px;color:var(--mut);animation:rise .4s ease 1.9s both">Everyone else cracks the code' + (G.rules.mode === 'team' && G.order.length > 2 ? ' together on one board' : '') + '</div>' +
+      '<div class="card" style="border-radius:18px;padding:8px 14px;flex-direction:column;align-items:stretch;gap:0;animation:rise .5s ease 2.1s both">' + board + '</div>' +
+      '<div class="bottom" style="flex-direction:column;animation:rise .5s ease 2.6s both"><div style="text-align:center;font:700 12px Inter,sans-serif;letter-spacing:.2em;color:var(--gold)">UP NEXT: ROUND ' + (R.n + 1) + ' OF ' + totalRounds() + '</div>' + btn + '<div style="text-align:center;font-size:13px;color:var(--dim)">' + readyCount + ' of ' + G.order.length + ' ready</div></div></div>';
+  }
+  function scrFinal() {
+    var G = L.G, sorted = G.order.slice().sort(function (a, b) { return (G.scores[b] || 0) - (G.scores[a] || 0); });
+    var top = G.scores[sorted[0]] || 0, winners = sorted.filter(function (p) { return (G.scores[p] || 0) === top; });
+    var colors = COLORS.concat(['kb']), conf = '';
+    for (var i = 0; i < 16; i++) {
+      var size = 12 + ((i * 5) % 4) * 5;
+      conf += '<div class="peg conf ' + colors[i % 7] + '" style="left:' + ((i * 61 + 11) % 95) + '%;width:' + size + 'px;height:' + size + 'px;animation-delay:' + (((i * 29) % 34) / 10) + 's;--r:' + ((i % 2 ? 1 : -1) * (180 + i * 30)) + 'deg"></div>';
+    }
+    var title = winners.length > 1 ? 'It’s a tie' : (winners[0] === me() ? 'You win!' : nm(winners[0]) + ' wins');
+    var ranking = sorted.map(function (p, i) {
+      var win = (G.scores[p] || 0) === top;
+      return '<div style="display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:16px;' + (win ? 'background:rgba(var(--goldrgb),.1);box-shadow:inset 0 0 0 1.5px rgba(var(--goldrgb),.55)' : 'background:rgba(255,255,255,.05)') + '"><div class="disp" style="width:20px;font-size:18px;font-weight:800;color:' + (win ? 'var(--gold)' : 'var(--mut)') + '">' + (i + 1) + '</div><div class="peg ' + tok(p) + '" style="width:28px;height:28px"></div><div style="flex:1;font-size:16px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + who(p) + '</div><div class="disp" style="font-size:26px;font-weight:800">' + fmt(G.scores[p]) + '</div></div>';
+    }).join('');
+    var rounds = G.history.map(function (h, i) {
+      var parts = Object.keys(h.results).map(function (id) { var x = h.results[id]; return esc(id === me() ? 'You' : x.name) + ' ' + (x.cracked ? x.used : '✗'); }).join(' · ');
+      var net = h.makerPts - (h.penalty || 0);
+      return '<div style="display:flex;align-items:center;gap:12px;min-height:52px;' + (i < G.history.length - 1 ? 'border-bottom:1px solid rgba(255,255,255,.06)' : '') + '"><div class="disp" style="width:22px;font-size:16px;font-weight:800;color:var(--gold2)">' + h.n + '</div><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600">' + (h.maker === me() ? 'You' : esc(h.makerName)) + ' hid the code</div><div style="font-size:12px;color:var(--mut);margin-top:2px">' + parts + (h.penalty ? ' · ' + fmt(-h.penalty) + ' wrong scores' : '') + '</div></div><div style="font:700 14px Inter,sans-serif">' + (net >= 0 ? '+' : '') + fmt(net) + '</div></div>';
+    }).join('');
+    var hostBtns = L.role === 'host' ? '<button class="btn btn-p" data-a="rematch">Play again</button>' : '<div style="text-align:center;font-size:14px;color:var(--mut)">' + nm('host') + ' can start a new game</div>';
+    return '<div class="scr" data-k="final' + G.game + '" style="gap:16px;background:radial-gradient(110% 45% at 50% 0%,#1C1A10 0%,#09090B 65%)">' +
+      '<div style="position:absolute;inset:0;pointer-events:none;opacity:.85;overflow:hidden" aria-hidden="true">' + conf + '</div>' + connBanner() +
+      '<div class="hdr" style="justify-content:center;position:relative"><span class="hl">Game over · ' + G.history.length + ' rounds</span></div>' +
+      '<div style="display:flex;flex-direction:column;align-items:center;gap:12px;position:relative;animation:rise .5s ease .2s both"><div style="position:relative"><div class="peg ' + (winners.length === 1 ? tok(winners[0]) : 'pearl') + '" style="width:88px;height:88px"></div><div class="brass" style="position:absolute;top:-10px;right:-14px;width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;animation:crown .5s cubic-bezier(.3,.7,.4,1.3) .7s both">' + I.crown + '</div></div>' +
+      '<h1 class="disp" style="margin:0;font-size:56px;line-height:.95;text-align:center">' + title + '</h1><div class="stamp" style="position:relative;animation-delay:1.3s;font-size:24px"><span class="tn">Case closed</span><span class="th">Session terminated</span></div></div>' +
+      '<div style="display:flex;flex-direction:column;gap:8px;position:relative;animation:rise .5s ease .5s both">' + ranking + '</div>' +
+      '<div class="wood" style="border-radius:20px;padding:4px 16px;position:relative;animation:rise .5s ease .8s both">' + rounds + '</div>' +
+      '<div class="bottom" style="flex-direction:column;position:relative;animation:rise .5s ease 1.1s both">' + hostBtns + '<button class="btn btn-g" data-a="leave">Leave game</button></div></div>';
+  }
+
+  // ---------- tips, sheets ----------
+  var SCORE_EXAMPLE = '<div style="margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.05);font-size:13px;line-height:1.7;color:var(--mut)">' +
+    'Code ' + mp('ruby') + mp('cobalt') + mp('jade') + mp('amber') + '<br>Guess ' + mp('ruby') + mp('jade') + mp('pearl') + mp('cobalt') +
+    '<br>Score: ' + mp('kb') + ' Ruby is in the right position, ' + mp('kp') + mp('kp') + ' Jade and Cobalt are in the code but in the wrong positions.</div>';
+  function tipText(id) {
+    var G = L.G, isHost = L.role === 'host';
+    switch (id) {
+      case 'hostwait': return ['Invite your friends', 'Send the link by WhatsApp or SMS, or let them scan the QR code with their camera. Nobody needs to install anything. Up to ' + MAX_PLAYERS + ' players.'];
+      case 'lobby': return ['Welcome!', 'Type your name and pick a colour, then tap I’m ready.' + (isHost ? ' When everyone is ready, you set up the game.' : '')];
+      case 'sides': return isHost ? ['You’re the host', 'Pick who hides the code first and choose the settings. When everyone agrees, tap Start. The Codemaker role passes on every round.'] : ['Almost there', 'The host picks who starts and the settings. If they look good, tap I agree.'];
+      case 'makerset': return ['You’re the Codemaker', 'Hide 4 colours behind the shield. The Codebreakers try to guess the exact colours in the exact positions. Tap Lock it in when you’re happy.'];
+      case 'bwait': return ['You’re a Codebreaker', nm(G.round.maker) + ' is hiding 4 colours behind the shield. You can start as soon as the code is locked.'];
+      case 'bguess': return ['Make a guess', 'Tap a colour, then tap a position. Fill all 4 positions and hand the board over. You get key pegs back: ' + mp('kb') + ' gold = right colour in the right position, ' + mp('kp') + ' white = right colour in the wrong position. They don’t say which peg is which.' + (G.rules.hints ? ' Stuck? A hint explains one of your key pegs for ' + pts(G.rules.hintCost) + '.' : '')];
+      case 'tteam': return ['Team play', 'You crack this code together on one board, one row each. Watch your teammate’s row appear live. Your turn comes up automatically.'];
+      case 'mwatch': return ['Watch the guesses', 'You see every peg as it’s placed, live. When a board is handed to you, you score that guess.'];
+      case 'mscore': return ['How to score', 'First place a ' + mp('kb') + ' gold peg for each guess peg that matches your code in colour and position. Then a ' + mp('kp') + ' white peg for each other guess peg whose colour is in your code but in another position. Each code peg counts once. No match: leave it empty.' + SCORE_EXAMPLE];
+      case 'bscore': return ['Getting your score', mp('kb') + ' gold = right colour, right position. ' + mp('kp') + ' white = right colour, wrong position. Use them to plan your next guess.'];
+    }
+    return null;
+  }
+  function tipHtml(screenKey) {
+    var id = (/^[a-z]+/.exec(screenKey || '') || [''])[0], tips = store.get(LS.tips) || {};
+    if (tips.off || (tips.seen && tips.seen[id]) || L.sheet) return '';
+    var t = tipText(id);
+    if (!t) return '';
+    return '<div class="tipcard" data-k="tip' + id + '" role="dialog" aria-label="Tip: ' + esc(t[0]) + '"><div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><span class="chip brass" style="font-size:10px">FIRST TIME?</span><div style="font-size:16px;font-weight:700">' + t[0] + '</div></div>' +
+      '<div style="font-size:14px;line-height:1.5;color:#D4D4D8">' + t[1] + '</div>' +
+      '<div style="display:flex;gap:10px;margin-top:12px"><button class="btn btn-p sm" data-a="tipOk" data-t="' + id + '">Got it</button><button class="btn btn-g sm" style="width:auto;padding:0 14px;flex:none" data-a="tipsOff">Hide tips</button></div></div>';
+  }
+  function sheetHtml() {
+    var G = L.G;
+    if (L.sheet === 'rules') {
+      return '<div class="sheetbg" data-a="closeSheet"><div class="sheet" role="dialog" aria-modal="true" aria-label="How to play" data-stop="1"><h2 class="disp">How to play</h2><ol>' +
+        '<li>Each round one player is the <b>Codemaker</b> and hides a code of 4 coloured pegs behind the shield. Everyone else is a <b>Codebreaker</b>.</li>' +
+        '<li>A Codebreaker fills the 4 positions of the next row with a guess, then hands the board to the Codemaker.</li>' +
+        '<li>The Codemaker places one key peg per match: <b>gold</b> = right colour in the right position, <b>white</b> = right colour in the wrong position. The order of key pegs doesn’t matter.</li>' +
+        '<li>Example:' + SCORE_EXAMPLE + '</li>' +
+        '<li>Four gold pegs means the code is cracked. The Codemaker scores 1 point per guess used on every board, plus 1 for each board that never cracks it.</li>' +
+        '<li>With 3 or more players, Codebreakers either race on their own boards or share one board and take turns, one row each.</li>' +
+        '<li>If the game uses hints, a Codebreaker can ask which peg one of their key pegs is about. It costs points, and it never reveals a colour you haven’t played.</li>' +
+        '<li>With “Score check: every guess”, a wrong score is refused and costs the Codemaker points. Everyone sees it was corrected.</li>' +
+        '<li>The Codemaker role passes to the next player every round. Most points after the last round wins.</li></ol>' +
+        '<p style="font-size:14px;line-height:1.5;color:var(--mut);margin:0 0 16px">To play: one phone taps <b>Host a game</b> and sends the link (or shows the QR code). The others open that link. Keep screens on while you play.</p>' +
+        '<button class="btn btn-p" data-a="closeSheet">Got it</button><button class="linkbtn" style="width:100%;margin-top:6px" data-a="tipsOn">Show first-time tips again</button></div></div>';
+    }
+    if (L.sheet === 'invite') {
+      return '<div class="sheetbg" data-a="closeSheet"><div class="sheet" role="dialog" aria-modal="true" aria-label="Invite link" data-stop="1"><h2 class="disp">Game ' + esc(L.code) + '</h2>' +
+        '<div style="display:flex;justify-content:center;margin-bottom:14px"><div class="qr">' + qrSvg(joinUrl(L.code)) + '</div></div>' + shareBlock() +
+        '<button class="btn btn-p" style="margin-top:14px" data-a="closeSheet">Done</button></div></div>';
+    }
+    if ((L.sheet === 'hint' || L.sheet === 'hintResult') && G && G.round) {
+      var left = hintsLeft(), cost = G.rules.hintCost, body;
+      var past = myHintsThisRound().map(function (h) { return '<li style="margin:0 0 6px">' + hintText(h) + '</li>'; }).join('');
+      if (L.sheet === 'hint') {
+        body = '<p style="margin:0 0 12px;font-size:15px;line-height:1.5;color:#D4D4D8">A hint explains one of your earlier key pegs: which peg in one of your guesses was in the right position, or which colour is in the code but elsewhere. It never reveals a colour you haven’t played.</p>' +
+          '<p style="margin:0 0 16px;font-size:15px;color:#D4D4D8">Costs <b>' + pts(cost) + '</b> · ' + left + ' of ' + G.rules.hints + ' left this game.</p>' +
+          '<button class="btn btn-p" data-a="hint"' + (left > 0 ? '' : ' disabled') + '>' + I.bulb + 'Use a hint (' + fmt(-cost) + ')</button><button class="btn btn-g" style="margin-top:10px" data-a="closeSheet">Cancel</button>';
+      } else {
+        var mine = (G.hintLog && G.hintLog[me()]) || [], got = mine.length > L.hintBase ? mine[mine.length - 1] : null;
+        body = got ? '<div style="padding:14px;border-radius:14px;background:rgba(var(--goldrgb),.08);box-shadow:inset 0 0 0 1px rgba(var(--goldrgb),.35);font-size:16px;line-height:1.5;margin-bottom:16px">' + hintText(got) + '</div>' +
+          (got.kind !== 'nothing' ? '<p style="margin:0 0 16px;font-size:13px;color:var(--mut)">That peg is now ringed on your board: green = right position, yellow = right colour, other position.</p>' : '') +
+          '<button class="btn btn-p" data-a="closeSheet">Got it</button>'
+          : '<p style="font-size:15px;color:var(--mut)">Asking ' + dots + '</p>';
+      }
+      return '<div class="sheetbg" data-a="closeSheet"><div class="sheet" role="dialog" aria-modal="true" aria-label="Hint" data-stop="1"><h2 class="disp">Hint</h2>' + body +
+        (past && L.sheet === 'hint' ? '<div class="lab" style="margin:18px 0 8px">YOUR HINTS THIS ROUND</div><ul style="padding-left:18px;margin:0;font-size:14px;line-height:1.5;color:#D4D4D8">' + past + '</ul>' : '') + '</div></div>';
+    }
+    return '';
+  }
+
+  function screenHtml() {
+    if (!L.role) return L.screen === 'join' ? scrJoin() : scrWelcome();
+    if (L.role === 'guest' && (!L.G || !L.me)) return scrJoin();
+    if (L.role === 'host' && (!L.G || !H.opened)) return scrStarting();
+    var G = L.G, R = G.round;
+    if (!G.players[me()]) return scrJoin();
+    switch (G.phase) {
+      case 'lobby': return (L.role === 'host' && G.order.length === 1) ? scrHostWait() : scrLobby();
+      case 'sides': return scrSides();
+      case 'setcode':
+        if (L.introSeen !== gk()) return scrIntro();
+        return R.maker === me() ? scrMakerSet() : scrBreakerWaitCode();
+      case 'play':
+        if (L.introSeen !== gk()) return scrIntro();
+        if (R.maker === me()) return queue().length ? scrMakerScore() : scrMakerWatch();
+        var bid = myBid(), b = bid && R.boards[bid];
+        if (!b) return scrMakerWatch();
+        if (b.state === 'guessing') return turnPid(R, bid) === me() ? scrBreakerGuess() : scrTeamWait();
+        return b.state === 'scoring' ? scrBreakerWaitScore() : scrBreakerDone();
+      case 'reveal':
+        if (L.revealDone !== gk()) return scrReveal();
+        return R.n >= totalRounds() ? scrFinal() : scrBetween();
+    }
+    return scrWelcome();
+  }
+
+  // ---------- rendering with a small DOM morph so running animations survive updates ----------
+  function morph(from, to) {
+    if (from.nodeType === 1) {
+      var fa = from.attributes, i;
+      for (i = fa.length - 1; i >= 0; i--) { var n = fa[i].name; if (!to.hasAttribute(n)) from.removeAttribute(n); }
+      var ta = to.attributes;
+      for (i = 0; i < ta.length; i++) { if (from.getAttribute(ta[i].name) !== ta[i].value) from.setAttribute(ta[i].name, ta[i].value); }
+      if (from.tagName === 'INPUT') {
+        var v = to.getAttribute('value') || '';
+        if (document.activeElement !== from && from.value !== v) from.value = v;
+        from.disabled = to.hasAttribute('disabled'); from.readOnly = to.hasAttribute('readonly');
+      }
+      if (from.tagName === 'BUTTON') from.disabled = to.hasAttribute('disabled');
+    }
+    var fc = Array.prototype.slice.call(from.childNodes), tc = Array.prototype.slice.call(to.childNodes);
+    for (var j = 0; j < tc.length; j++) {
+      var t = tc[j], f = fc[j];
+      if (!f) { from.appendChild(t.cloneNode(true)); continue; }
+      var same = f.nodeType === t.nodeType && f.nodeName === t.nodeName && (f.nodeType !== 1 || f.getAttribute('data-k') === t.getAttribute('data-k'));
+      if (!same) { from.replaceChild(t.cloneNode(true), f); continue; }
+      if (f.nodeType === 3 || f.nodeType === 8) { if (f.nodeValue !== t.nodeValue) f.nodeValue = t.nodeValue; continue; }
+      morph(f, t);
+    }
+    for (var k = fc.length - 1; k >= tc.length; k--) from.removeChild(fc[k]);
+  }
+  function sizeVars() {
+    var G = L.G, rows = (G && G.rules && G.rules.rows) || 10;
+    var extra = G && G.order && G.order.length > 2 && G.phase === 'play' ? 40 : 0;
+    var avail = window.innerHeight - 372 - extra;
+    var rh = Math.max(24, Math.min(38, Math.floor(avail / (rows + 0.8))));
+    document.documentElement.style.setProperty('--rh', rh + 'px');
+    document.documentElement.style.setProperty('--hs', Math.max(18, rh - 7) + 'px');
+  }
+  var rendering = false;
+  function render() {
+    if (rendering) return;
+    rendering = true;
+    try {
+      sizeVars();
+      var st = (L.G && L.G.rules && L.G.rules.style) || localStyle();
+      if (L.G && L.G.rules && L.G.rules.style && L.G.rules.style !== localStyle()) store.set(LS.style, L.G.rules.style);
+      if (document.documentElement.getAttribute('data-theme') !== st) document.documentElement.setAttribute('data-theme', st);
+      var scr = screenHtml();
+      var html = scr + tipHtml((/data-k="([^"]*)"/.exec(scr) || [])[1]) + sheetHtml() + (L.toast ? '<div class="toast" role="status">' + esc(L.toast) + '</div>' : '');
+      var tpl = document.createElement('template');
+      tpl.innerHTML = html;
+      var next = tpl.content, cur = app.firstElementChild, nf = next.firstElementChild;
+      if (cur && nf && cur.getAttribute('data-k') === nf.getAttribute('data-k')) {
+        var wrap = document.createElement('div');
+        wrap.id = 'app';
+        wrap.appendChild(next);
+        morph(app, wrap);
+      } else {
+        app.innerHTML = '';
+        app.appendChild(next);
+        window.scrollTo(0, 0);
+      }
+    } finally { rendering = false; }
+  }
+  window.addEventListener('resize', function () { render(); });
+
+  // ---------- events ----------
+  var nameTimer = null;
+  var handlers = {
+    host: function () { hostStart(false); },
+    resume: function () { hostStart(true); },
+    rejoin: function () { var s = store.get(LS.guest); if (s && s.code) { L.joinCode = s.code; guestJoin(s.code); } },
+    gojoin: function () { L.screen = 'join'; L.err = ''; render(); focusCode(); },
+    home: function () { L.screen = 'welcome'; L.err = ''; render(); },
+    cancelJoin: function () { guestStop(); L.role = null; L.screen = 'join'; L.conn = 'idle'; L.err = ''; render(); },
+    join: function () { if (L.joinCode.length === 4) guestJoin(L.joinCode); },
+    rules: function () { L.sheet = 'rules'; render(); },
+    localStyle: function (d) { store.set(LS.style, d.v === 'hacker' ? 'hacker' : 'noir'); render(); },
+    invite: function () { L.sheet = 'invite'; render(); },
+    closeSheet: function () { L.sheet = null; render(); },
+    tipOk: function (d) { var t = store.get(LS.tips) || {}; t.seen = t.seen || {}; t.seen[d.t] = true; store.set(LS.tips, t); render(); },
+    tipsOff: function () { var t = store.get(LS.tips) || {}; t.off = true; store.set(LS.tips, t); render(); toast('Tips hidden. Tap ? to read the rules.'); },
+    tipsOn: function () { store.set(LS.tips, {}); L.sheet = null; render(); toast('Tips are back on'); },
+    share: function () { navigator.share({ title: 'Codebreaker', text: 'Join my Codebreaker game ' + L.code, url: joinUrl(L.code) }).catch(function () {}); },
+    copy: function () {
+      var url = joinUrl(L.code);
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(function () { toast('Link copied'); }, function () { toast('Copy failed: press and hold the link'); });
+      else toast('Press and hold the link to copy it');
+    },
+    leave: function () { leaveGame(); },
+    token: function (d) { act({ type: 'profile', token: d.c }); },
+    ready: function () {
+      var nameIn = document.getElementById('name-in'), name = cleanName(nameIn ? nameIn.value : L.nameDraft);
+      if (!name) return;
+      store.set(LS.profile, { name: name, token: L.G.players[me()].token });
+      act({ type: 'profile', name: name }); act({ type: 'ready', on: true });
+      L.nameDraft = null;
+      if (nameIn) nameIn.blur();
+    },
+    unready: function () { act({ type: 'ready', on: false }); },
+    toSides: function () { act({ type: 'toSides' }); },
+    toLobby: function () { act({ type: 'toLobby' }); },
+    firstMaker: function (d) { act({ type: 'firstMaker', p: d.p }); },
+    toss: function () { var o = L.G.order; act({ type: 'firstMaker', p: o[randInt(o.length)] }); toast('Picked at random'); },
+    rule: function (d) { var a = { type: 'rules' }; a[d.k] = ['check', 'mode', 'finish', 'style'].indexOf(d.k) >= 0 ? d.v : +d.v; act(a); },
+    toggle: function (d) { var a = { type: 'rules' }; a[d.k] = !L.G.rules[d.k]; act(a); },
+    agree: function (d) { act({ type: 'agree', on: d.on === '1' }); },
+    start: function () { act({ type: 'start' }); },
+    kick: function (d) { if (confirm('Remove ' + (L.G.players[d.p] ? L.G.players[d.p].name || 'this player' : 'this player') + ' from the game?')) act({ type: 'kick', p: d.p }); },
+    introDone: function () { L.introSeen = gk(); render(); },
+    secret: function (d) { var i = L.G.round.secret.indexOf(null); if (i >= 0) { buzz(); act({ type: 'secret', i: i, c: d.c }); } },
+    unsecret: function (d) { var i = +d.i; if (L.G.round.secret[i]) act({ type: 'secret', i: i, c: null }); },
+    randomSecret: function () {
+      var pool = COLORS.slice(), code = [];
+      for (var i = 0; i < 4; i++) code.push(L.G.rules.repeats ? COLORS[randInt(6)] : pool.splice(randInt(pool.length), 1)[0]);
+      act({ type: 'secretAll', code: code });
+    },
+    lock: function () { act({ type: 'lock' }); },
+    pick: function (d) { L.held = L.held === d.c ? null : d.c; render(); },
+    hole: function (d) {
+      var i = +d.i, cur = L.G.round.boards[myBid()].cur[i];
+      if (L.held) { if (cur !== L.held) { buzz(); act({ type: 'peg', i: i, c: L.held }); } }
+      else if (cur) act({ type: 'peg', i: i, c: null });
+    },
+    clearRow: function () { act({ type: 'clearRow' }); },
+    handOver: function () { L.held = null; act({ type: 'handOver' }); },
+    hintMenu: function () { L.sheet = 'hint'; render(); },
+    hint: function () { L.hintBase = ((L.G.hintLog && L.G.hintLog[me()]) || []).length; L.sheet = 'hintResult'; act({ type: 'hint' }); render(); },
+    watch: function (d) { L.watch = d.p; render(); },
+    key: function (d) { buzz(); act({ type: 'key', k: d.k, b: queue()[0] }); },
+    unkey: function (d) { var b = queue()[0], i = +d.i; if (b && i < L.G.round.boards[b].keys.length) act({ type: 'unkey', i: i, b: b }); },
+    clearKeys: function () { act({ type: 'clearKeys', b: queue()[0] }); },
+    handBack: function (d) { act({ type: 'handBack', b: d.b }); },
+    revealDone: function () { L.revealDone = gk(); render(); },
+    nextReady: function () { act({ type: 'nextReady' }); },
+    rematch: function () { L.introSeen = ''; L.revealDone = ''; act({ type: 'rematch' }); }
+  };
+  function focusCode() { setTimeout(function () { var el = document.getElementById('code-in'); if (el) { try { el.focus(); } catch (e) {} } }, 50); }
+  app.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-a]');
+    if (!el) return;
+    if (el.classList.contains('sheetbg') && e.target.closest('[data-stop]')) return;
+    if (el.disabled) return;
+    wake();
+    var fn = handlers[el.getAttribute('data-a')];
+    if (fn) { e.preventDefault(); fn(el.dataset, el, e); }
+  });
+  app.addEventListener('input', function (e) {
+    var t = e.target;
+    if (t.id === 'code-in') {
+      var v = cleanCode(t.value);
+      if (t.value !== v) t.value = v;
+      L.joinCode = v; L.err = '';
+      render();
+    } else if (t.id === 'name-in') {
+      L.nameDraft = t.value;
+      clearTimeout(nameTimer);
+      nameTimer = setTimeout(function () { act({ type: 'profile', name: L.nameDraft || '' }); }, 350);
+      render();
+    }
+  });
+  app.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter') return;
+    if (e.target.id === 'name-in') { e.preventDefault(); e.target.blur(); }
+    if (e.target.id === 'code-in' && L.joinCode.length === 4 && !L.role) { e.preventDefault(); guestJoin(L.joinCode); }
+  });
+
+  // ---------- boot ----------
+  if (typeof Peer === 'undefined') {
+    app.innerHTML = '<div class="scr" style="justify-content:center;text-align:center">Codebreaker could not load its connection library.</div>';
+    return;
+  }
+  // A reload (or iOS discarding the tab) within 30 minutes drops you straight back into your seat.
+  var recent = function (s) { return s && s.code && s.at && Date.now() - s.at < 30 * 60 * 1000; };
+  var m = /[#&]t=([A-Za-z0-9]{4})/.exec(location.hash);
+  var sg = store.get(LS.guest), sh = store.get(LS.host);
+  if (m) {
+    L.joinCode = cleanCode(m[1]); L.screen = 'join';
+    if (recent(sg) && sg.code === L.joinCode) { guestJoin(L.joinCode); return; }
+  } else if (recent(sh) && sh.G && sh.G.phase !== 'lobby') { hostStart(true); return; }
+  else if (recent(sg)) { L.joinCode = sg.code; guestJoin(sg.code); return; }
+  render();
+})();
