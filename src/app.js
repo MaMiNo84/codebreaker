@@ -7,7 +7,7 @@
   var ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   var PREFIX = 'codebreaker-v3-';
   var MAX_PLAYERS = 6;
-  var LS = { host: 'codebreaker.host.v3', guest: 'codebreaker.guest.v3', profile: 'codebreaker.profile.v1', tips: 'codebreaker.tips.v2', style: 'codebreaker.style.v1' };
+  var LS = { host: 'codebreaker.host.v3', guest: 'codebreaker.guest.v3', profile: 'codebreaker.profile.v1', tips: 'codebreaker.tips.v2', style: 'codebreaker.style.v1', sound: 'codebreaker.sound.v1' };
   var app = document.getElementById('app');
 
   var store = {
@@ -348,6 +348,61 @@
     return V;
   }
 
+  // ---------- sound: everything is synthesised with Web Audio, no files ----------
+  var SFX = (function () {
+    var ctx = null, master = null, last = {};
+    function on() { return store.get(LS.sound) !== false; }
+    function hacker() { return document.documentElement.getAttribute('data-theme') === 'hacker'; }
+    function unlock() {
+      if (!on()) return;
+      try {
+        if (!ctx) {
+          var AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          ctx = new AC(); master = ctx.createGain(); master.gain.value = 0.35; master.connect(ctx.destination);
+        }
+        if (ctx.state === 'suspended') ctx.resume();
+      } catch (e) {}
+    }
+    function ready() { return on() && ctx && ctx.state === 'running'; }
+    function tone(type, f0, f1, dur, vol, delay) {
+      var t = ctx.currentTime + (delay || 0), o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type; o.frequency.setValueAtTime(f0, t);
+      if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.03);
+    }
+    function noise(dur, vol, delay, ftype, freq, q) {
+      var t = ctx.currentTime + (delay || 0), n = Math.max(1, Math.floor(ctx.sampleRate * dur)), buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
+      for (var i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+      var src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      src.buffer = buf; f.type = ftype || 'bandpass'; f.frequency.value = freq || 2000; f.Q.value = q || 1; g.gain.value = vol;
+      src.connect(f); f.connect(g); g.connect(master); src.start(t);
+    }
+    var lib = {
+      peg: function () { if (hacker()) tone('square', 1250, 950, 0.05, 0.06); else { noise(0.03, 0.5, 0, 'bandpass', 2600, 2); tone('sine', 190, 90, 0.08, 0.22); } },
+      key: function () { if (hacker()) tone('square', 1900, null, 0.04, 0.05); else { noise(0.02, 0.35, 0, 'highpass', 4200, 1); tone('sine', 950, 620, 0.05, 0.07); } },
+      tick: function () { if (hacker()) tone('square', 880, null, 0.07, 0.06); else { noise(0.025, 0.45, 0, 'bandpass', 3600, 5); tone('sine', 1300, null, 0.03, 0.05); } },
+      go: function () { if (hacker()) { tone('square', 660, null, 0.08, 0.06); tone('square', 1320, null, 0.22, 0.06, 0.09); } else { tone('sine', 98, 49, 0.4, 0.4); noise(0.12, 0.5, 0, 'lowpass', 500, 1); } },
+      lock: function () { if (hacker()) { tone('square', 440, null, 0.06, 0.06); tone('square', 660, null, 0.06, 0.06, 0.07); tone('square', 990, null, 0.1, 0.06, 0.14); } else { tone('sine', 90, 45, 0.25, 0.45); noise(0.08, 0.6, 0, 'lowpass', 600, 1); noise(0.03, 0.45, 0.12, 'bandpass', 3000, 3); } },
+      shield: function () { if (hacker()) { for (var i = 0; i < 10; i++) tone('square', 300 + Math.random() * 1600, null, 0.03, 0.045, i * 0.045); } else { noise(0.55, 0.35, 0, 'bandpass', 700, 0.7); tone('sine', 72, 40, 0.3, 0.42, 0.5); noise(0.04, 0.55, 0.5, 'bandpass', 2600, 3); } },
+      cracked: function () { if (hacker()) { [523, 659, 784, 1047, 1319].forEach(function (f, i) { tone('square', f, null, 0.12, 0.06, i * 0.09); }); } else { for (var i = 0; i < 4; i++) { tone('triangle', 640, 960, 0.38, 0.12, i * 0.42); tone('triangle', 960, 640, 0.38, 0.12, i * 0.42 + 0.2); } } },
+      denied: function () { if (hacker()) { tone('square', 220, null, 0.2, 0.08); tone('square', 156, null, 0.4, 0.08, 0.22); } else { tone('sine', 110, 70, 0.7, 0.35); noise(0.35, 0.25, 0, 'lowpass', 280, 1); } },
+      stamp: function () { tone('sine', 130, 50, 0.2, 0.5); noise(0.07, 0.6, 0, 'lowpass', 900, 1); },
+      flash: function () { if (hacker()) { for (var i = 0; i < 6; i++) tone('square', 2000 + Math.random() * 1500, null, 0.02, 0.03, i * 0.025); } else { noise(0.05, 0.4, 0, 'highpass', 3000, 0.7); noise(0.18, 0.18, 0.06, 'bandpass', 1800, 0.8); } },
+      alert: function () { if (hacker()) { tone('square', 300, null, 0.1, 0.06); tone('square', 300, null, 0.1, 0.06, 0.15); } else tone('triangle', 440, 300, 0.35, 0.15); }
+    };
+    function play(name, delay) {
+      if (!lib[name]) return;
+      if (delay) { setTimeout(function () { if (ready()) lib[name](); }, delay * 1000); return; }
+      if (!ready()) return;
+      var now = Date.now();
+      if (last[name] && now - last[name] < 60) return;
+      last[name] = now; lib[name]();
+    }
+    return { unlock: unlock, play: play, on: on, set: function (v) { store.set(LS.sound, !!v); if (v) unlock(); } };
+  })();
+
   // ---------- local (per phone) state ----------
   var L = {
     role: null, me: null, screen: 'welcome', code: '', conn: 'idle', err: '', G: null,
@@ -362,7 +417,7 @@
     if (L.lastNotice === null) { L.lastNotice = max; return; }
     var fresh = ns.filter(function (n) { return n.id > L.lastNotice; });
     L.lastNotice = Math.max(L.lastNotice, max);
-    if (fresh.length) toast(fresh[fresh.length - 1].text, 5000);
+    if (fresh.length) { toast(fresh[fresh.length - 1].text, 5000); SFX.play('alert'); }
   }
 
   // ---------- host networking ----------
@@ -623,9 +678,10 @@
   });
 
   // ---------- render helpers ----------
+  var fresh = { peg: 0, key: 0 };
   function anim(key) {
     var t = L.seen.get(key), now = Date.now();
-    if (t === undefined) { L.seen.set(key, now); return ' drop'; }
+    if (t === undefined) { L.seen.set(key, now); if (/:k[bw]\d|:[KB][bw]\d/.test(key)) fresh.key++; else fresh.peg++; return ' drop'; }
     return now - t < 900 ? ' drop' : '';
   }
   function pegEl(c, key) { return '<div class="peg ' + c + anim(key) + '" data-k="' + key + '"></div>'; }
@@ -799,7 +855,8 @@
       }).join('') + '</div></div>' +
       '<div style="display:flex;flex-direction:column;gap:12px;animation:rise .6s ease 1.5s both">' + resume +
       '<button class="btn btn-p" data-a="host">Host a game</button><button class="btn btn-g" data-a="gojoin">Join a game</button>' +
-      '<div style="display:flex;align-items:center;gap:10px"><span class="lab" style="flex:none">STYLE</span><div class="segs">' + ['noir', 'hacker'].map(function (v) { var on = localStyle() === v; return '<button class="seg' + (on ? ' on' : '') + '" data-a="localStyle" data-v="' + v + '" aria-pressed="' + on + '">' + (v === 'noir' ? 'Noir' : 'Hacker') + '</button>'; }).join('') + '</div></div>' +
+      '<div style="display:flex;align-items:center;gap:10px"><span class="lab" style="flex:none;width:52px">STYLE</span><div class="segs">' + ['noir', 'hacker'].map(function (v) { var on = localStyle() === v; return '<button class="seg' + (on ? ' on' : '') + '" data-a="localStyle" data-v="' + v + '" aria-pressed="' + on + '">' + (v === 'noir' ? 'Noir' : 'Hacker') + '</button>'; }).join('') + '</div></div>' +
+      '<div style="display:flex;align-items:center;gap:10px"><span class="lab" style="flex:none;width:52px">SOUND</span><div class="segs">' + [['on', 'On'], ['off', 'Off']].map(function (v) { var on = (v[0] === 'on') === SFX.on(); return '<button class="seg' + (on ? ' on' : '') + '" data-a="sound" data-v="' + v[0] + '" aria-pressed="' + on + '">' + v[1] + '</button>'; }).join('') + '</div></div>' +
       '<button class="linkbtn" data-a="rules">How to play</button></div></div>';
   }
   function scrJoin() {
@@ -919,7 +976,10 @@
     var title = R.n === 1 ? 'Let the<br>cracking begin' : (R.n === total ? 'Final<br>round' : 'A fresh<br>code');
     var next = G.makers[R.n];
     var swapLine = next ? 'Next round ' + (next === me() ? 'you make' : nm(next) + ' makes') + ' the code' : 'Last round: every point counts';
-    return '<div class="scr" data-k="intro' + gk() + '" style="padding-bottom:calc(24px + env(safe-area-inset-bottom))">' +
+    var mk = esc((P(maker) && P(maker).name) || 'Player');
+    var lines = ['<span class="tn">CASE FILE #' + esc(G.code) + '</span><span class="th">&gt; connect ' + esc(G.code.toLowerCase()) + ' ... ok</span>', '<span class="tn">SUSPECT: ' + mk.toUpperCase() + '</span><span class="th">&gt; target: ' + mk.toLowerCase() + '</span>', '<span class="tn">ROUND ' + R.n + ' OF ' + total + '</span><span class="th">&gt; payload ' + R.n + '/' + total + ' armed</span>'];
+    var boot = '<div class="boot" aria-hidden="true">' + lines.map(function (l, i) { return '<div class="bl" style="animation-delay:' + (0.15 + i * 0.75).toFixed(2) + 's">' + l + '</div>'; }).join('') + '</div>';
+    return '<div class="scr" data-k="intro' + gk() + '" style="padding-bottom:calc(24px + env(safe-area-inset-bottom))">' + boot +
       '<div style="position:absolute;inset:0;pointer-events:none;overflow:hidden" aria-hidden="true">' + rain + '</div>' +
       '<div style="position:absolute;left:0;right:0;top:28%;display:flex;justify-content:center;animation:out .45s ease 3s forwards" aria-hidden="true"><div class="wood" style="position:relative;width:220px;height:220px;border-radius:50%;display:flex;align-items:center;justify-content:center"><div class="dialring"></div><div class="dialmark"></div><div class="cdn disp" style="animation-delay:0s">3</div><div class="cdn disp" style="animation-delay:1s">2</div><div class="cdn disp" style="animation-delay:2s">1</div></div></div>' +
       '<div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:16px;position:relative;z-index:1">' +
@@ -1018,7 +1078,8 @@
   function scrBreakerDone() {
     var G = L.G, R = G.round, bid = myBid(), b = R.boards[bid];
     var others = boardIds().filter(function (id) { return id !== bid && R.boards[id].state !== 'done'; });
-    return '<div class="scr" data-k="bdone' + gk() + '">' + gameHdr('Round ' + R.n + '/' + totalRounds() + ' ' + roleChip(false)) + connBanner() +
+    var fx = b.cracked ? '<div class="fx fx-flash" style="animation-delay:.05s"></div><div class="fx fx-alarm" style="--fxd:.1s"></div><div class="fx fx-edge" style="--fxd:.1s"></div>' : '<div class="fx fx-edge deny" style="--fxd:.05s"></div>';
+    return '<div class="scr' + (b.cracked ? ' shake' : '') + '" data-k="bdone' + gk() + '" style="--shk:.1s">' + fx + gameHdr('Round ' + R.n + '/' + totalRounds() + ' ' + roleChip(false)) + connBanner() +
       '<div style="text-align:center;padding:6px 0;animation:rise .5s ease both"><div class="disp" style="font-size:34px;font-weight:800;line-height:1.1">' + (b.cracked ? 'Cracked on guess ' + b.guesses.length + '!' : (b.stopped ? 'Too late!' : 'Out of rows')) + '</div>' +
       '<p class="sub" style="margin-top:8px">' + (others.length ? 'Waiting for ' + others.map(boardName).join(', ') + ' to finish ' + dots : 'Revealing the code ' + dots) + '</p></div>' +
       othersStrip() + boardHtml(b, bid, {}) + '</div>';
@@ -1079,7 +1140,7 @@
   function scrReveal() {
     var G = L.G, R = G.round, res = R.result, maker = R.maker, total = totalRounds();
     var ids = Object.keys(res.results), single = ids.length === 1 ? res.results[ids[0]] : null;
-    var code = R.secret.map(function (c, i) { return '<div class="hole" style="width:54px;height:54px"><div class="peg ' + c + '" style="width:46px;height:46px;animation:pop .45s cubic-bezier(.3,.7,.4,1.4) ' + (1.05 + i * 0.12).toFixed(2) + 's both"></div></div>'; }).join('');
+    var code = R.secret.map(function (c, i) { return '<div class="hole" style="width:54px;height:54px;position:relative;--d:' + (1.05 + i * 0.12).toFixed(2) + 's"><span class="scramble" aria-hidden="true">##</span><div class="peg revealpeg ' + c + '" style="width:46px;height:46px"></div></div>'; }).join('');
     var fb = focusBoard(), rows = '';
     if (fb && R.boards[fb]) {
       var gs = R.boards[fb].guesses;
@@ -1108,12 +1169,13 @@
     var net = res.makerPts - (res.penalty || 0);
     var anyCracked = ids.some(function (p) { return res.results[p].cracked; });
     var stamp = '<div class="stamp' + (anyCracked ? '' : ' gold') + '" style="position:relative;display:inline-block;margin-top:12px;font-size:26px;animation-delay:2.1s">' + (anyCracked ? '<span class="tn">Cracked</span><span class="th">Access granted</span>' : '<span class="tn">Unbroken</span><span class="th">Access denied</span>') + '</div>';
-    return '<div class="scr" data-k="reveal' + gk() + '" style="gap:14px">' +
+    var fx = '<div class="fx fx-flash" style="animation-delay:1.3s"></div><div class="fx fx-alarm' + (anyCracked ? '' : ' deny') + '"></div><div class="fx fx-edge' + (anyCracked ? '' : ' deny') + '"></div>';
+    return '<div class="scr shake" data-k="reveal' + gk() + '" style="gap:14px">' + fx +
       '<div class="hdr"><span class="hl">Round ' + R.n + '/' + total + ' · finished</span>' + scorePill() + '</div>' + connBanner() +
       '<div class="wood" style="border-radius:24px;padding:0 14px 10px;overflow:hidden;display:flex;flex-direction:column;gap:2px;--hs:28px">' +
       '<div style="position:relative;margin:0 -14px 8px;height:96px;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;gap:18px">' +
       '<div style="position:absolute;left:50%;top:50%;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:3px solid rgba(253,224,71,.7);animation:burst .9s ease-out 1.1s both"></div>' + code +
-      '<div class="tape" style="position:absolute;inset:10px;border-radius:14px;display:flex;align-items:center;justify-content:center;animation:lift .9s cubic-bezier(.5,0,.4,1) .4s both"><span class="tag">' + I.lock + '<span class="tn">CLASSIFIED</span><span class="th">ENCRYPTED</span></span></div></div>' + rows + '</div>' +
+      '<div class="tape revealshield" style="position:absolute;inset:10px;border-radius:14px;display:flex;align-items:center;justify-content:center"><span class="tag">' + I.lock + '<span class="tn">CLASSIFIED</span><span class="th">ENCRYPTED</span></span></div></div>' + rows + '</div>' +
       '<div style="text-align:center;animation:rise .5s ease 1.6s both"><div class="disp" style="font-size:38px;font-weight:800;line-height:1.05">' + head + '</div><p style="margin:8px 0 0;font-size:15px;color:var(--mut)">' + sub + '</p>' + stamp + '</div>' +
       '<div style="display:flex;flex-direction:column;gap:8px;animation:rise .5s ease 2s both">' +
       '<div class="card" style="border-radius:18px;padding:14px 16px"><div class="peg ' + tok(maker) + '" style="width:32px;height:32px"></div><div style="flex:1"><div style="font-size:16px;font-weight:700">' + (maker === me() ? 'You earn ' : nm(maker) + ' earns ') + pts(net) + '</div><div style="font-size:13px;color:var(--mut);margin-top:2px">' + (res.firstWin ? 'One per guess the winner needed' : 'One per guess used, +1 for each board that never cracked it') + (res.penalty ? ', ' + fmt(-res.penalty) + ' for wrong scores' : '') + '</div></div><div class="brass disp" style="width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;animation:badge .5s cubic-bezier(.3,.7,.4,1.3) 2.4s both">' + (net >= 0 ? '+' : '') + fmt(net) + '</div></div>' +
@@ -1160,7 +1222,7 @@
       return '<div style="display:flex;align-items:center;gap:12px;min-height:52px;' + (i < G.history.length - 1 ? 'border-bottom:1px solid rgba(255,255,255,.06)' : '') + '"><div class="disp" style="width:22px;font-size:16px;font-weight:800;color:var(--gold2)">' + h.n + '</div><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600">' + (h.maker === me() ? 'You' : esc(h.makerName)) + ' hid the code</div><div style="font-size:12px;color:var(--mut);margin-top:2px">' + parts + (h.penalty ? ' · ' + fmt(-h.penalty) + ' wrong scores' : '') + '</div></div><div style="font:700 14px Inter,sans-serif">' + (net >= 0 ? '+' : '') + fmt(net) + '</div></div>';
     }).join('');
     var hostBtns = L.role === 'host' ? '<button class="btn btn-p" data-a="rematch">Play again</button>' : '<div style="text-align:center;font-size:14px;color:var(--mut)">' + nm('host') + ' can start a new game</div>';
-    return '<div class="scr" data-k="final' + G.game + '" style="gap:16px;background:radial-gradient(110% 45% at 50% 0%,#1C1A10 0%,#09090B 65%)">' +
+    return '<div class="scr" data-k="final' + G.game + '" style="gap:16px">' + '<div class="fx fx-flash" style="animation-delay:.25s"></div><div class="fx fx-flash" style="animation-delay:.9s"></div><div class="fx fx-spot"></div>' +
       '<div style="position:absolute;inset:0;pointer-events:none;opacity:.85;overflow:hidden" aria-hidden="true">' + conf + '</div>' + connBanner() +
       '<div class="hdr" style="justify-content:center;position:relative"><span class="hl">Game over · ' + G.history.length + ' rounds</span></div>' +
       '<div style="display:flex;flex-direction:column;align-items:center;gap:12px;position:relative;animation:rise .5s ease .2s both"><div style="position:relative"><div class="peg ' + (winners.length === 1 ? tok(winners[0]) : 'pearl') + '" style="width:88px;height:88px"></div><div class="brass" style="position:absolute;top:-10px;right:-14px;width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;animation:crown .5s cubic-bezier(.3,.7,.4,1.3) .7s both">' + I.crown + '</div></div>' +
@@ -1213,6 +1275,7 @@
         '<li>With “Score check: every guess”, a wrong score is refused and costs the Codemaker points. Everyone sees it was corrected.</li>' +
         '<li>The Codemaker role passes to the next player every round. Most points after the last round wins.</li></ol>' +
         '<p style="font-size:14px;line-height:1.5;color:var(--mut);margin:0 0 16px">To play: one phone taps <b>Host a game</b> and sends the link (or shows the QR code). The others open that link. Keep screens on while you play.</p>' +
+        '<div style="display:flex;align-items:center;gap:10px;margin:0 0 14px"><span class="lab" style="flex:none">SOUND</span><div class="segs">' + [['on', 'On'], ['off', 'Off']].map(function (v) { var on = (v[0] === 'on') === SFX.on(); return '<button class="seg' + (on ? ' on' : '') + '" data-a="sound" data-v="' + v[0] + '" aria-pressed="' + on + '">' + v[1] + '</button>'; }).join('') + '</div></div>' +
         '<button class="btn btn-p" data-a="closeSheet">Got it</button><button class="linkbtn" style="width:100%;margin-top:6px" data-a="tipsOn">Show first-time tips again</button></div></div>';
     }
     if (L.sheet === 'invite') {
@@ -1308,7 +1371,9 @@
       var st = (L.G && L.G.rules && L.G.rules.style) || localStyle();
       if (L.G && L.G.rules && L.G.rules.style && L.G.rules.style !== localStyle()) store.set(LS.style, L.G.rules.style);
       if (document.documentElement.getAttribute('data-theme') !== st) document.documentElement.setAttribute('data-theme', st);
+      fresh.peg = 0; fresh.key = 0;
       var scr = screenHtml();
+      var newKey = (/data-k="([^"]*)"/.exec(scr) || [])[1] || '';
       var html = scr + tipHtml((/data-k="([^"]*)"/.exec(scr) || [])[1]) + sheetHtml() + (L.toast ? '<div class="toast" role="status">' + esc(L.toast) + '</div>' : '');
       var tpl = document.createElement('template');
       tpl.innerHTML = html;
@@ -1323,9 +1388,40 @@
         app.appendChild(next);
         window.scrollTo(0, 0);
       }
+      cues(L.prevKey || '', newKey);
+      L.prevKey = newKey;
     } finally { rendering = false; }
   }
   window.addEventListener('resize', function () { render(); });
+  function kind(k) { return (/^[a-z]+/.exec(k) || [''])[0]; }
+  function cues(prev, cur) {
+    if (prev === cur) {
+      if (fresh.peg > 0 && fresh.peg <= 2) SFX.play('peg');
+      if (fresh.key > 0 && fresh.key <= 2) SFX.play('key');
+      return;
+    }
+    var a = kind(prev), b = kind(cur), R = L.G && L.G.round;
+    if (b === 'intro') { SFX.play('tick', 0.05); SFX.play('tick', 1); SFX.play('tick', 2); SFX.play('go', 3); }
+    else if ((a === 'makerset' || a === 'bwait' || a === 'intro') && (b === 'bguess' || b === 'mwatch' || b === 'tteam')) SFX.play('lock');
+    else if (b === 'reveal' && R && R.result) {
+      var ids = Object.keys(R.result.results), ok = ids.some(function (id) { return R.result.results[id].cracked; });
+      SFX.play('shield', 0.4); SFX.play('flash', 1.3); SFX.play(ok ? 'cracked' : 'denied', 1.4); SFX.play('stamp', 2.1);
+      scramble();
+    } else if (b === 'bdone') {
+      var mb = R && R.boards[boardIdFor(R, me())];
+      if (mb && mb.cracked) { SFX.play('flash', 0.05); SFX.play('cracked', 0.1); } else SFX.play('denied', 0.05);
+    } else if (b === 'final') { SFX.play('flash', 0.25); SFX.play('flash', 0.9); SFX.play('stamp', 1.3); }
+    else if (b === 'mscore' && a !== 'mscore') SFX.play('key');
+  }
+  var HEX = '0123456789ABCDEF#$%&@*';
+  function scramble() {
+    var t0 = Date.now();
+    var iv = setInterval(function () {
+      var els = document.querySelectorAll('.scramble');
+      if (!els.length || Date.now() - t0 > 2200) { clearInterval(iv); return; }
+      for (var i = 0; i < els.length; i++) els[i].textContent = HEX[(Math.random() * HEX.length) | 0] + HEX[(Math.random() * HEX.length) | 0];
+    }, 55);
+  }
 
   // ---------- events ----------
   var nameTimer = null;
@@ -1338,6 +1434,7 @@
     cancelJoin: function () { guestStop(); L.role = null; L.screen = 'join'; L.conn = 'idle'; L.err = ''; render(); },
     join: function () { if (L.joinCode.length === 4) guestJoin(L.joinCode); },
     rules: function () { L.sheet = 'rules'; render(); },
+    sound: function (d) { SFX.set(d.v === 'on'); render(); if (d.v === 'on') setTimeout(function () { SFX.play('peg'); }, 60); },
     localStyle: function (d) { store.set(LS.style, d.v === 'hacker' ? 'hacker' : 'noir'); render(); },
     invite: function () { L.sheet = 'invite'; render(); },
     closeSheet: function () { L.sheet = null; render(); },
@@ -1404,7 +1501,7 @@
     if (!el) return;
     if (el.classList.contains('sheetbg') && e.target.closest('[data-stop]')) return;
     if (el.disabled) return;
-    wake();
+    wake(); SFX.unlock();
     var fn = handlers[el.getAttribute('data-a')];
     if (fn) { e.preventDefault(); fn(el.dataset, el, e); }
   });
