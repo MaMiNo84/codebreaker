@@ -38,7 +38,9 @@
     if (q.get('peerhost')) { o.host = q.get('peerhost'); o.port = +(q.get('peerport') || 9000); o.path = q.get('peerpath') || '/'; o.secure = q.get('peersecure') === '1'; }
     return o;
   }
-  function localStyle() { var v = store.get(LS.style); return v === 'hacker' || v === 'xmas' ? v : 'noir'; }
+  function localStyle() { var v = store.get(LS.style); return STYLE_NAMES[v] ? v : (xmasSeason() ? 'xmas' : 'noir'); }
+  // 15 November to 6 January: a phone that never picked a style starts in Christmas
+  function xmasSeason() { var d = new Date(), m = d.getMonth(), day = d.getDate(); return (m === 10 && day >= 15) || m === 11 || (m === 0 && day <= 6); }
   function joinUrl(code) { return location.origin + location.pathname + location.search + '#t=' + code; }
 
   // ---------- shared round helpers (host rules and every phone's screens) ----------
@@ -461,6 +463,7 @@
       stamp: function () { tone('sine', 130, 50, 0.2, 0.5); noise(0.07, 0.6, 0, 'lowpass', 900, 1); },
       flash: function () { if (hacker()) { for (var i = 0; i < 6; i++) tone('square', 2000 + Math.random() * 1500, null, 0.02, 0.03, i * 0.025); } else { noise(0.05, 0.4, 0, 'highpass', 3000, 0.7); noise(0.18, 0.18, 0.06, 'bandpass', 1800, 0.8); } },
       alert: function () { if (hacker()) { tone('square', 300, null, 0.1, 0.06); tone('square', 300, null, 0.1, 0.06, 0.15); } else tone('triangle', 440, 300, 0.35, 0.15); },
+      hohoho: function () {}, toss: function () {}, splat: function () {}, parade: function () {}, march: function () {}, gust: function () {}, dash: function () {},
       tap: function () { if (hacker()) tone('square', 2400, null, 0.022, 0.025); else { noise(0.016, 0.22, 0, 'bandpass', 1700, 3); tone('sine', 380, 240, 0.045, 0.06); } },
       pick: function () { if (hacker()) tone('square', 900, 1600, 0.05, 0.04); else { noise(0.02, 0.35, 0, 'bandpass', 3300, 4); tone('sine', 520, 820, 0.06, 0.08); } },
       lift: function () { if (hacker()) tone('square', 1300, 520, 0.07, 0.04); else { tone('sine', 300, 560, 0.08, 0.1); noise(0.02, 0.28, 0, 'bandpass', 2400, 3); } },
@@ -499,6 +502,13 @@
     // Christmas versions of every sound: bells, sleigh bells and wrapping paper
     var xlib = {
       tap: function () { tone('sine', 1320, 990, 0.06, 0.07); },
+      hohoho: function () { jingle(18, 0.35); [523, 659, 784].forEach(function (f, i) { bell(f, 1.4, 0.08, 0.05 + i * 0.12); }); },
+      toss: function () { sweep(0.35, 0.4, 2200, 500, 0, 1.4); },
+      splat: function () { noise(0.2, 0.6, 0, 'lowpass', 900, 0.8); noise(0.28, 0.42, 0.01, 'bandpass', 2600, 0.6); tone('sine', 130, 50, 0.16, 0.45); },
+      parade: function () { for (var k = 0; k < 8; k++) jingle(6, 0.26, k * 0.42); bell(1568, 0.8, 0.07, 0.2); bell(2093, 0.8, 0.06, 1.6); },
+      march: function () { for (var k = 0; k < 9; k++) { noise(0.04, 0.4, k * 0.36, 'lowpass', 500, 1); jingle(2, 0.2, k * 0.36 + 0.18); } },
+      gust: function () { sweep(2.4, 0.45, 300, 1400, 0, 0.8); sweep(2.0, 0.25, 900, 2600, 0.3, 1.2); jingle(6, 0.18, 1.2); },
+      dash: function () { jingle(8, 0.3); sweep(0.6, 0.25, 700, 2400, 0, 1.2); },
       pick: function () { bell(2093, 0.35, 0.08); },
       peg: function () { bell(1760, 0.45, 0.11); noise(0.012, 0.25, 0, 'highpass', 7000, 1); },
       lift: function () { tone('sine', 1400, 2300, 0.08, 0.08); },
@@ -606,8 +616,8 @@
         D7: [50, 45, [54, 57, 60]], A7: [45, 52, [55, 61, 64]], B7: [47, 54, [57, 63, 66]], Em: [52, 47, [55, 59, 64]]
       };
       var songs = [
-        { bpm: 138, bar: 8, ch: 'C C C C F C D7 G7 C C C C F C G7 C',
-          mel: 'E5:2 E5:2 E5:4|E5:2 E5:2 E5:4|E5:2 G5:2 C5:3 D5:1|E5:8|F5:2 F5:2 F5:3 F5:1|F5:2 E5:2 E5:2 E5:1 E5:1|E5:2 D5:2 D5:2 E5:2|D5:4 G5:4|E5:2 E5:2 E5:4|E5:2 E5:2 E5:4|E5:2 G5:2 C5:3 D5:1|E5:8|F5:2 F5:2 F5:3 F5:1|F5:2 E5:2 E5:2 E5:1 E5:1|G5:2 G5:2 F5:2 D5:2|C5:8' },
+        { bpm: 138, bar: 8, ch: 'C C C F F G G7 C C C C F F C G7 C C C C C F C D7 G7 C C C C F C G7 C',
+          mel: 'G4:2 E5:2 D5:2 C5:2|G4:6 G4:1 G4:1|G4:2 E5:2 D5:2 C5:2|A4:8|A4:2 F5:2 E5:2 D5:2|B4:8|G5:2 G5:2 F5:2 D5:2|E5:8|G4:2 E5:2 D5:2 C5:2|G4:8|G4:2 E5:2 D5:2 C5:2|A4:8|A4:2 F5:2 E5:2 D5:2|G5:2 G5:2 G5:2 G5:2|A5:2 G5:2 F5:2 D5:2|C5:8|E5:2 E5:2 E5:4|E5:2 E5:2 E5:4|E5:2 G5:2 C5:3 D5:1|E5:8|F5:2 F5:2 F5:3 F5:1|F5:2 E5:2 E5:2 E5:1 E5:1|E5:2 D5:2 D5:2 E5:2|D5:4 G5:4|E5:2 E5:2 E5:4|E5:2 E5:2 E5:4|E5:2 G5:2 C5:3 D5:1|E5:8|F5:2 F5:2 F5:3 F5:1|F5:2 E5:2 E5:2 E5:1 E5:1|G5:2 G5:2 F5:2 D5:2|C5:8' },
         { bpm: 112, bar: 6, ch: 'D G C A7 D B7 Em D7 G',
           mel: 'r:4 D5:2|G5:2 G5:1 A5:1 G5:1 F#5:1|E5:2 E5:2 E5:2|A5:2 A5:1 B5:1 A5:1 G5:1|F#5:2 D5:2 D5:2|B5:2 B5:1 C6:1 B5:1 A5:1|G5:2 E5:2 D5:1 D5:1|E5:2 A5:2 F#5:2|G5:6' },
         { bpm: 120, bar: 8, ch: 'C C G7/C G7/C C C G7/C G7/C C C F/C G7/C',
@@ -705,6 +715,179 @@
     if (L.nPlayers && np > L.nPlayers && L.G.phase === 'lobby') SFX.play('join');
     L.nPlayers = np;
   }
+
+  // ---------- Christmas extras (Christmas style only): snowballs, Santa, reindeer, elves, presents, more snow ----------
+  var XFX = (function () {
+    var lay = null, timer = null, voice = null, primed = false, reduced = false;
+    try { reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+    var SPLAT = '<svg viewBox="0 0 200 200" width="100%" height="100%"><defs><radialGradient id="xsg" cx="45%" cy="40%" r="62%"><stop offset="0" stop-color="#fff"/><stop offset=".72" stop-color="#F1F6FD"/><stop offset="1" stop-color="#C6D6EC"/></radialGradient></defs><g fill="url(#xsg)"><path d="M100 30 C116 32 120 48 134 44 C152 40 158 60 148 72 C166 80 164 102 146 108 C150 126 132 140 116 130 C108 148 88 148 82 132 C64 142 46 126 54 110 C36 104 36 82 54 76 C44 58 60 40 78 48 C82 34 92 28 100 30 Z"/><circle cx="40" cy="60" r="7"/><circle cx="164" cy="56" r="6"/><circle cx="170" cy="130" r="8"/><circle cx="30" cy="140" r="6"/><circle cx="100" cy="170" r="7"/><circle cx="60" cy="30" r="4"/><circle cx="140" cy="22" r="5"/><circle cx="18" cy="96" r="4"/><circle cx="184" cy="96" r="4"/><circle cx="128" cy="160" r="4"/></g></svg>', CRYSTAL = '<svg viewBox="-12 -12 24 24" width="100%" height="100%"><g stroke="#fff" stroke-width="1.4" stroke-linecap="round" fill="none"><path d="M0-11V11M-9.5-5.5 9.5 5.5M-9.5 5.5 9.5-5.5"/><path d="M0-7-3-10M0-7 3-10M0 7-3 10M0 7 3 10M-6-3.5-9.6-2.2M-6-3.5-6.2-7.4M6 3.5 9.6 2.2M6 3.5 6.2 7.4M-6 3.5-9.6 2.2M-6 3.5-6.2 7.4M6-3.5 9.6-2.2M6-3.5 6.2-7.4"/></g></svg>';
+    var LINES = ['Ho ho ho! Merry Christmas!', 'Ho ho ho!', 'Ho ho ho! Have you been good this year?', 'Merry Christmas, everyone!', 'Ho ho ho! Crack that code!'];
+    function on() { return document.documentElement.getAttribute('data-theme') === 'xmas'; }
+    function rnd(a, b) { return a + Math.random() * (b - a); }
+    function pick(a) { return a[(Math.random() * a.length) | 0]; }
+    function layer() {
+      if (!lay || !lay.parentNode) { lay = document.createElement('div'); lay.id = 'xfx'; lay.setAttribute('aria-hidden', 'true'); document.body.appendChild(lay); }
+      return lay;
+    }
+    function add(html, cls, ms, style) {
+      var el = document.createElement('div');
+      el.className = cls; if (style) el.setAttribute('style', style); el.innerHTML = html || '';
+      layer().appendChild(el);
+      setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, ms);
+      return el;
+    }
+    // things thrown out of a point in an arc
+    function burst(x, y, chars, n, power, ms) {
+      power = power || 160; ms = ms || 1200;
+      for (var i = 0; i < n; i++) {
+        var a = rnd(0, Math.PI * 2), v = rnd(0.45, 1) * power, dx = Math.cos(a) * v, dy = Math.sin(a) * v - power * 0.5;
+        var el = add(chars ? pick(chars) : '', chars ? 'xf-part' : 'xf-dot', ms, 'left:' + x.toFixed(0) + 'px;top:' + y.toFixed(0) + 'px' + (chars ? ';font-size:' + rnd(18, 34).toFixed(0) + 'px' : ''));
+        if (el.animate) el.animate([
+          { transform: 'translate(-50%,-50%) translate(0,0) rotate(0deg)', opacity: 1, easing: 'ease-out' },
+          { transform: 'translate(-50%,-50%) translate(' + (dx * 0.6).toFixed(0) + 'px,' + (dy * 0.6).toFixed(0) + 'px) rotate(' + rnd(-90, 90).toFixed(0) + 'deg)', opacity: 1, offset: 0.4, easing: 'ease-in' },
+          { transform: 'translate(-50%,-50%) translate(' + dx.toFixed(0) + 'px,' + (dy + power * 1.4).toFixed(0) + 'px) rotate(' + rnd(-240, 240).toFixed(0) + 'deg)', opacity: 0 }
+        ], { duration: ms, fill: 'forwards' });
+      }
+    }
+    function jolt() {
+      var a = document.getElementById('app');
+      a.classList.remove('xjolt'); void a.offsetWidth; a.classList.add('xjolt');
+      setTimeout(function () { a.classList.remove('xjolt'); }, 450);
+    }
+    // an elf pops up in a bottom corner and throws a snowball at the screen
+    function snowball() {
+      var left = Math.random() < 0.5, w = window.innerWidth, h = window.innerHeight;
+      var ex = left ? w * 0.12 : w * 0.88, ey = h - 60, tx = rnd(w * 0.24, w * 0.76), ty = rnd(h * 0.22, h * 0.58);
+      add('<span>🧝</span>', 'xf-thrower ' + (left ? 'l' : 'r'), 2100);
+      SFX.play('toss', 0.5);
+      setTimeout(function () {
+        var b = add('', 'xf-ball', 700);
+        if (b.animate) b.animate([
+          { transform: 'translate(' + ex.toFixed(0) + 'px,' + ey.toFixed(0) + 'px) scale(.35)' },
+          { transform: 'translate(' + ((ex + tx) / 2).toFixed(0) + 'px,' + (Math.min(ey, ty) - h * 0.16).toFixed(0) + 'px) scale(.95)', offset: 0.5 },
+          { transform: 'translate(' + tx.toFixed(0) + 'px,' + ty.toFixed(0) + 'px) scale(1.8)' }
+        ], { duration: 620, easing: 'ease-in', fill: 'forwards' });
+        setTimeout(function () {
+          SFX.play('splat');
+          add(SPLAT, 'xf-splat', 3600, 'left:' + tx.toFixed(0) + 'px;top:' + ty.toFixed(0) + 'px;--r:' + rnd(-50, 50).toFixed(0) + 'deg');
+          burst(tx, ty, null, 16, 200, 900);
+          jolt();
+        }, 600);
+      }, 520);
+    }
+    // Santa's head slides in and says it out loud
+    function santa(text, side) {
+      side = side || pick(['l', 'r', 'b']); text = text || pick(LINES);
+      add('<div class="xf-face">🎅</div><div class="xf-bubble">' + esc(text) + '</div>', 'xf-santa ' + side, 4300);
+      SFX.duck(3.2); SFX.play('hohoho', 0.15); say(text);
+    }
+    function parade(kind) {
+      var elves = kind === 'elves', top = !elves && Math.random() < 0.5;
+      var html = elves ? '<span>🧝</span><span>🎁</span><span>🧝</span><span>🎁</span><span>🧝</span><span>🎄</span>'
+        : '<span>🦌</span><span>🦌</span><span>🦌</span><span class="sled">🛷<b>🎅</b></span><span class="trail">✨</span>';
+      add(html, 'xf-parade ' + (elves ? 'elves' : 'deer') + (top ? ' top' : ''), 6600);
+      SFX.play(elves ? 'march' : 'parade');
+    }
+    function presents(n) {
+      for (var i = 0; i < (n || 24); i++) {
+        add(pick(['🎁', '🎁', '🎁', '⭐', '❄️', '🧸', '🍪', '🔔', '🎄', '⛄']), 'xf-rain', 4600,
+          'left:' + rnd(0, 94).toFixed(1) + '%;animation-delay:' + rnd(0, 1.6).toFixed(2) + 's;animation-duration:' + rnd(2.2, 3.4).toFixed(2) + 's;font-size:' + rnd(24, 44).toFixed(0) + 'px;--r:' + rnd(-360, 360).toFixed(0) + 'deg');
+      }
+    }
+    function gust() { add('', 'xf-gust', 3100); SFX.play('gust'); }
+    function peek(ch, text) {
+      var side = pick(['l', 'r']);
+      add('<div class="xf-pk">' + ch + '</div>' + (text ? '<div class="xf-bubble sm">' + esc(text) + '</div>' : ''), 'xf-peek ' + side, 3100);
+    }
+    function dash() { if (!on()) return; add('<span>🦌</span><span class="gift">🎁</span>', 'xf-dash', 1400, 'top:' + rnd(28, 62).toFixed(0) + '%'); SFX.play('dash'); }
+    // big six-armed snowflakes drifting in front of everything
+    function crystals() {
+      if (document.getElementById('xcrys')) return;
+      var c = document.createElement('div'), s = '';
+      c.id = 'xcrys'; c.setAttribute('aria-hidden', 'true');
+      for (var i = 0; i < 16; i++) {
+        s += '<i style="left:' + rnd(0, 100).toFixed(1) + '%;width:' + rnd(12, 30).toFixed(0) + 'px;height:' + rnd(12, 30).toFixed(0) + 'px;--fd:' + rnd(9, 18).toFixed(1) + 's;--dl:-' + rnd(0, 18).toFixed(1) + 's;--sd:' + rnd(3, 6).toFixed(1) + 's;opacity:' + rnd(0.35, 0.8).toFixed(2) + '">' + CRYSTAL + '</i>';
+      }
+      c.innerHTML = s; document.body.appendChild(c);
+    }
+    // Santa's voice: the deepest English voice the phone has, pitched down
+    function pickVoice() {
+      if (voice) return voice;
+      try {
+        var en = (window.speechSynthesis.getVoices() || []).filter(function (v) { return /^en/i.test(v.lang); });
+        ['Grandpa', 'Albert', 'Ralph', 'Fred', 'Daniel', 'Arthur', 'Aaron', 'Gordon', 'Reed', 'Rocko', 'Eddy', 'Alex', 'Male'].some(function (n) {
+          voice = en.filter(function (v) { return v.name.indexOf(n) >= 0; })[0] || null; return !!voice;
+        });
+        voice = voice || en[0] || null;
+      } catch (e) {}
+      return voice;
+    }
+    function say(text) {
+      if (!SFX.on() || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+      try {
+        var u = new SpeechSynthesisUtterance(text), v = pickVoice();
+        if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-US';
+        u.pitch = 0.55; u.rate = 0.85; u.volume = 1;
+        window.speechSynthesis.cancel(); window.speechSynthesis.speak(u);
+      } catch (e) {}
+    }
+    // phones only allow speech once a tap has started it
+    function prime() {
+      if (primed || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+      primed = true;
+      try { var u = new SpeechSynthesisUtterance(' '); u.volume = 0; window.speechSynthesis.speak(u); } catch (e) {}
+    }
+    // every so often something Christmassy happens, except during the big scripted moments
+    var EVENTS = [[snowball, 30], [function () { santa(); }, 26], [function () { parade('deer'); }, 18], [function () { parade('elves'); }, 14], [gust, 12]];
+    var CALM = { intro: 1, reveal: 1, final: 1, bdone: 1 };
+    function schedule(ms) { clearTimeout(timer); timer = setTimeout(tick, ms || rnd(16000, 30000)); }
+    function tick() {
+      if (on() && !reduced && document.visibilityState === 'visible' && !L.sheet && !CALM[kind(L.prevKey || '')] && !document.getElementById('splash')) {
+        crystals();
+        var total = 0, r;
+        EVENTS.forEach(function (e) { total += e[1]; });
+        r = Math.random() * total;
+        for (var i = 0; i < EVENTS.length; i++) { r -= EVENTS[i][1]; if (r <= 0) { EVENTS[i][0](); break; } }
+      }
+      schedule();
+    }
+    schedule(rnd(9000, 14000));
+    // the scripted moments
+    function cue(a, b, R) {
+      if (!on()) return;
+      crystals();
+      if (reduced) return;
+      var w = window.innerWidth, h = window.innerHeight;
+      if (b === 'intro') setTimeout(function () { santa(pick(['Ho ho ho! Let’s play!', 'Ho ho ho! Who’s been good?']), 'r'); }, 3300);
+      else if ((a === 'makerset' || a === 'bwait' || a === 'intro') && (b === 'bguess' || b === 'mwatch' || b === 'tteam')) burst(w / 2, h * 0.3, ['✨', '❄️', '🎀'], 12, 200, 1300);
+      else if (b === 'reveal' && R && R.result) {
+        var ok = Object.keys(R.result.results).some(function (id) { return R.result.results[id].cracked; });
+        if (ok) {
+          setTimeout(function () { presents(26); burst(w / 2, h * 0.22, ['🎁', '✨', '⭐', '❄️'], 18, 260, 1500); }, 1400);
+          setTimeout(function () { santa('Ho ho ho! Unwrapped!', 'b'); }, 2600);
+        } else setTimeout(snowball, 1600);
+      } else if (b === 'bdone' && R) {
+        var mb = R.boards[boardIdFor(R, me())];
+        if (mb && mb.cracked) { presents(18); setTimeout(function () { santa('Ho ho ho! You cracked it!', pick(['l', 'r'])); }, 700); }
+        else setTimeout(snowball, 500);
+      } else if (b === 'final') {
+        setTimeout(function () { presents(34); }, 600);
+        setTimeout(function () { parade('deer'); }, 1800);
+        setTimeout(function () { santa('Ho ho ho! Merry Christmas!', 'b'); }, 2600);
+      } else if (b === 'between') setTimeout(function () { parade('elves'); }, 900);
+      else if (b === 'lobby' && a === 'hostwait') peek('🧝', 'A new elf!');
+    }
+    document.addEventListener('pointerdown', function (e) { if (on() && !reduced) burst(e.clientX, e.clientY, null, 7, 60, 650); }, { passive: true });
+    // ?xmasdemo shows each visitor on demand (window.cbXmas); ?xmasdemo=loop plays them one after another
+    if (/[?&]xmasdemo/.test(location.search)) {
+      window.cbXmas = { santa: santa, snowball: snowball, parade: parade, presents: presents, gust: gust, peek: peek, dash: dash };
+      if (/[?&]xmasdemo=loop/.test(location.search)) {
+        var demo = [function () { santa('Ho ho ho! Merry Christmas!', 'r'); }, snowball, function () { parade('deer'); }, function () { parade('elves'); }, gust, function () { presents(24); }, function () { peek('🦌', 'Rudolph says hi!'); }, function () { santa('Ho ho ho!', 'l'); }, snowball], di = 0;
+        setInterval(function () { if (!document.getElementById('splash') && on()) { crystals(); demo[di++ % demo.length](); } }, 5000);
+      }
+    }
+    return { cue: cue, santa: santa, snowball: snowball, parade: parade, presents: presents, gust: gust, dash: dash, peek: peek, prime: prime, crystals: crystals };
+  })();
 
   // ---------- host networking ----------
   var H = { peer: null, conns: {}, seen: {}, G: null, code: '', retries: 0, resuming: false, opened: false };
@@ -1263,6 +1446,9 @@
       var size = 18 + ((i * 7) % 4) * 6;
       rain += '<div class="peg rain ' + COLORS[i % 6] + '" style="left:' + ((i * 53 + 17) % 92) + '%;width:' + size + 'px;height:' + size + 'px;animation-delay:' + (((i * 37) % 24) / 10) + 's;--r:' + ((i % 2 ? 1 : -1) * (120 + i * 25)) + 'deg"></div>';
     }
+    ['🎁', '⭐', '❄️', '🦌', '⛄', '🎄', '🧝', '🔔', '🎁', '🍪'].forEach(function (ch, j) {
+      rain += '<div class="rain xrain" style="left:' + ((j * 41 + 9) % 90) + '%;font-size:' + (26 + (j % 3) * 8) + 'px;animation-delay:' + (((j * 29) % 22) / 10) + 's;--r:' + ((j % 2 ? 1 : -1) * (90 + j * 30)) + 'deg">' + ch + '</div>';
+    });
     var makerCard = '<div class="wood" style="border-radius:20px;padding:16px;display:flex;align-items:center;gap:14px;animation:inL .55s cubic-bezier(.2,.8,.3,1.2) 3.6s both"><div style="position:relative;flex:none"><div class="peg ' + tok(maker) + '" style="width:44px;height:44px"></div><span class="tx xbadge">🎅</span></div><div style="flex:1;min-width:0"><div style="font-size:18px;font-weight:700">' + who(maker) + '</div><div style="font-size:14px;color:var(--wink);margin-top:2px"><span class="tnh">Hide' + (maker === me() ? '' : 's') + ' the code</span><span class="tx">Wrap' + (maker === me() ? '' : 's') + ' the present</span></div></div>' + roleChip(true) + '</div>';
     var sub = R.mode === 'team' ? 'One shared board, taking turns: ' + brs.map(who).join(' → ') : G.rules.rows + ' rows' + (brs.length > 1 ? ', each on their own board' + (G.rules.finish === 'first' ? '. First to crack wins' : '') : ' to crack it');
     var brCard = '<div class="wood" style="border-radius:20px;padding:16px;display:flex;align-items:center;gap:14px;animation:inR .55s cubic-bezier(.2,.8,.3,1.2) 3.8s both"><div style="display:flex;position:relative;flex:none">' + brs.map(function (p, i) { return '<div class="peg ' + tok(p) + '" style="width:' + (brs.length > 1 ? 34 : 44) + 'px;height:' + (brs.length > 1 ? 34 : 44) + 'px;' + (i ? 'margin-left:-10px;' : '') + 'box-shadow:0 0 0 3px #141418"></div>'; }).join('') + '<span class="tx xbadge">🧝</span></div><div style="flex:1;min-width:0"><div style="font-size:18px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + brs.map(who).join(', ') + '</div><div style="font-size:14px;color:var(--wink);margin-top:2px">' + sub + '</div></div>' + roleChip(false) + '</div>';
@@ -1666,7 +1852,7 @@
   }
   function sizeVars() {
     var G = L.G, rows = (G && G.rules && G.rules.rows) || 10;
-    var extra = G && G.order && G.order.length > 2 && G.phase === 'play' ? 40 : 0;
+    var extra = (G && G.order && G.order.length > 2 && G.phase === 'play' ? 40 : 0) + (document.documentElement.getAttribute('data-theme') === 'xmas' ? 22 : 0);
     var avail = window.innerHeight - 372 - extra;
     var rh = Math.max(24, Math.min(38, Math.floor(avail / (rows + 0.8))));
     document.documentElement.style.setProperty('--rh', rh + 'px');
@@ -1683,6 +1869,7 @@
       if (document.documentElement.getAttribute('data-theme') !== st) document.documentElement.setAttribute('data-theme', st);
       fresh.peg = 0; fresh.key = 0;
       var scr = screenHtml();
+      if (st === 'xmas') scr = scr.replace(/<\/div>\s*$/, '<div class="xground2" aria-hidden="true"><span class="xg tree">🎄</span><span class="xg gifts">🎁</span><span class="xg gift2">🎁</span><span class="xg deer">🦌</span><span class="xg elf">🧝</span><span class="xg snowman">⛄</span></div></div>');
       var newKey = (/data-k="([^"]*)"/.exec(scr) || [])[1] || '';
       var html = scr + tipHtml((/data-k="([^"]*)"/.exec(scr) || [])[1]) + sheetHtml() + (L.toast ? '<div class="toast" role="status">' + esc(L.toast) + '</div>' : '');
       var tpl = document.createElement('template');
@@ -1713,6 +1900,7 @@
       return;
     }
     var a = kind(prev), b = kind(cur), R = L.G && L.G.round;
+    XFX.cue(a, b, R);
     if (a === 'bscore' && b === 'bguess') { SFX.play('key', 0.05); SFX.play('key', 0.2); SFX.play('turn', 0.45); }
     if (a === 'tteam' && b === 'bguess') SFX.play('turn', 0.1);
     if (a === 'hostwait' && b === 'lobby') SFX.play('join');
@@ -1827,6 +2015,8 @@
     wake(); SFX.unlock();
     var an = el.getAttribute('data-a');
     if (TAPS[an]) SFX.play(TAPS[an]);
+    XFX.prime();
+    if (an === 'handOver' || an === 'handBack') XFX.dash();
     var fn = handlers[an];
     if (fn) { e.preventDefault(); fn(el.dataset, el, e); }
   });
@@ -1870,7 +2060,7 @@
       var boot = ['&gt; bios 6.6 · memory check ... ok', '&gt; mount /dev/pegs ... ok', '&gt; cipher matrix <b class="bar"></b> 100%', '&gt; firewall ... <em>ACCESS GRANTED</em>'];
       body = '<div class="mrain" aria-hidden="true">' + cols + '</div><div class="grid3d" aria-hidden="true"><i></i></div><div class="sboot" aria-hidden="true">' + boot.map(function (l, i) { return '<div class="sbl" style="animation-delay:' + (0.1 + i * 0.42).toFixed(2) + 's">' + l + '</div>'; }).join('') + '</div>';
     } else if (xm) {
-      var hill = [['🎄', 'h1'], ['🎄', 'h2'], ['🎁', 'h3'], ['🎁', 'h4'], ['🎅', 'h5'], ['🧝', 'h6'], ['🧝', 'h7'], ['⛄', 'h8']];
+      var hill = [['🎄', 'h1'], ['🎄', 'h2'], ['🎁', 'h3'], ['🎁', 'h4'], ['🎅', 'h5'], ['🧝', 'h6'], ['🧝', 'h7'], ['⛄', 'h8'], ['🦌', 'h9'], ['🦌', 'h10'], ['🎁', 'h11'], ['⛄', 'h12'], ['🧝', 'h13'], ['🎁', 'h14']];
       body = '<div class="xstars" aria-hidden="true"></div><div class="xmoon" aria-hidden="true"></div><div class="xsleigh" aria-hidden="true">' + SLEIGH + '</div><div class="xsnow" aria-hidden="true"></div>' +
         '<div class="xhills" aria-hidden="true">' + hill.map(function (x) { return '<span class="xh ' + x[1] + '">' + x[0] + '</span>'; }).join('') + '</div>';
     } else {
@@ -1893,7 +2083,8 @@
     function enter() {
       if (gone) return;
       gone = true;
-      SFX.unlock(); SFX.play('sting'); SFX.duck(1.6);
+      SFX.unlock(); SFX.play('sting'); SFX.duck(1.6); XFX.prime();
+      if (xm) { XFX.crystals(); setTimeout(function () { XFX.santa('Ho ho ho! Merry Christmas!', 'r'); }, 1300); }
       el.classList.add('out');
       app.innerHTML = ''; render();
       setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 950);
