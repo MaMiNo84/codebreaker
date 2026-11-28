@@ -1,0 +1,17 @@
+// Builds dist/codebreaker/index.html: one self-contained file (libraries inlined).
+const tpl = await Bun.file("src/index.template.html").text();
+const peer = await Bun.file("node_modules/peerjs/dist/peerjs.min.js").text();
+const qr = await Bun.file("node_modules/qrcode-generator/qrcode.js").text();
+const app = await Bun.file("src/app.js").text();
+const safe = (name: string, s: string) => {
+  if (/<!--/.test(s)) throw new Error(name + " contains <!--");
+  return s.replace(/<\/script/gi, "<\\/script").replace(/\/\/# sourceMappingURL=.*$/gm, "");
+};
+// syntax check the app script before inlining
+new Function(app);
+const out = tpl
+  .replace("/*__PEERJS__*/", () => safe("peerjs", peer))
+  .replace("/*__QRCODE__*/", () => safe("qrcode", qr))
+  .replace("/*__APP__*/", () => safe("app", app));
+await Bun.write("dist/codebreaker/index.html", out);
+console.log("built dist/codebreaker/index.html", (out.length / 1024).toFixed(1) + " KB");
