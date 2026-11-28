@@ -1,4 +1,4 @@
-// 3 phones, one shared board, "Scoring: Codebreakers score", 8 rows.
+// 3 phones, one shared board, "Scoring: Codebreakers score", 8 rows, Christmas style.
 // Bram misses on guess 1, Cas cracks it on guess 2: both get 8 - 2 + 1 = 7, Anna (the Codemaker) gets 0.
 const { chromium } = require('playwright');
 const BASE = 'http://127.0.0.1:8080/codebreaker/index.html?peerhost=127.0.0.1&peerport=9000&peerpath=/myapp';
@@ -27,9 +27,12 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); };
   await tap(A, '[data-a="rule"][data-k="scoring"][data-v="breaker"]');
   await tap(A, '[data-a="rule"][data-k="mode"][data-v="team"]');
   await tap(A, '[data-a="rule"][data-k="rows"][data-v="8"]');
+  await tap(A, '[data-a="rule"][data-k="style"][data-v="xmas"]');
   await sleep(400);
   const setting = (await B.locator('text=Codebreakers score: the fewer guesses').count()) > 0;
   console.log('guest sees scoring setting:', setting); assert(setting, 'setting text on guest');
+  const th = await C.evaluate(() => document.documentElement.getAttribute('data-theme'));
+  console.log('guest style follows host:', th); assert(th === 'xmas', 'guest in Christmas style');
   for (const p of [B, C]) await tap(p, '[data-a="agree"][data-on="1"]');
   await sleep(300); await tap(A, '[data-a="start"]');
   for (const p of all) await wait(p, 'intro');
