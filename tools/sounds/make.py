@@ -2,13 +2,16 @@
 """Builds src/sounds.js: the recorded instrument notes the music plays and Santa's spoken lines, as base64 MP3.
 
 Instruments: single notes rendered from the FluidR3 GM sound font (Frank Wen, MIT licence) with fluidsynth.
-Voice: Santa's lines spoken by the open Kokoro-82M voice model (Apache-2.0), voice "am_santa", with espeak-ng phonemes.
+Voice: Santa's lines, recorded by tools/sounds/santa_voice.py (Chatterbox, MIT licence, in a deep voice made with
+Kokoro-82M, Apache-2.0) and packed from its folder with --voice-dir. Without --voice-dir the lines are spoken by Kokoro
+alone (voice "am_santa"), the earlier, higher voice.
 
 Needs: fluidsynth and the FluidR3 sound font (Debian/Ubuntu: apt install fluidsynth fluid-soundfont-gm espeak-ng ffmpeg),
 python3 with numpy and onnxruntime, and from https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX the files
 onnx/model.onnx, tokenizer.json and voices/am_santa.bin, saved in one folder as model.onnx, tokenizer.json, voices/am_santa.bin.
 
-Usage: python3 tools/sounds/make.py --kokoro /path/to/that/folder [--out src/sounds.js]
+Usage: python3 tools/sounds/make.py --voice-dir /tmp/santa [--out src/sounds.js]
+       python3 tools/sounds/make.py --kokoro /path/to/that/folder [--out src/sounds.js]
 """
 import argparse, base64, json, os, re, struct, subprocess, tempfile, wave
 import numpy as np
@@ -111,25 +114,43 @@ def speak_all(tmp, kokoro):
         feeds = {names[0]: np.array([[0] + ids + [0]], dtype=np.int64), names[1]: styles[len(ids)], names[2]: np.array([SPEED], dtype=np.float32)}
         wav = f'{tmp}/line-{i}.wav'
         write_wav(wav, sess.run(None, feeds)[0].reshape(-1), 24000)
-        # trim the silence at both ends, even out the loudness, soften the first click
-        clips[text] = mp3(wav, 24000, 56, ['-af', 'silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.02,areverse,'
-                                                 'silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.08,areverse,'
-                                                 'loudnorm=I=-16:TP=-1.5:LRA=11,afade=t=in:d=0.008'])
+        clips[text] = voice_mp3(wav)
+        print('voice', repr(text))
+    return clips
+
+
+def voice_mp3(wav):
+    # trim the silence at both ends, even out the loudness, soften the first click
+    return mp3(wav, 24000, 56, ['-af', 'silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.02,areverse,'
+                                      'silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.08,areverse,'
+                                      'loudnorm=I=-16:TP=-1.5:LRA=11,afade=t=in:d=0.008'])
+
+
+def packed_voice(tmp, folder):
+    clips = {}
+    for i, text in enumerate(LINES):
+        src_wav = os.path.join(folder, f'line-{i}.wav')
+        if not os.path.exists(src_wav): raise SystemExit(f'missing {src_wav} (run tools/sounds/santa_voice.py first)')
+        wav = f'{tmp}/voice-{i}.wav'
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', src_wav, '-ac', '1', wav], check=True)
+        clips[text] = voice_mp3(wav)
         print('voice', repr(text))
     return clips
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--kokoro', required=True)
+    ap.add_argument('--kokoro')
+    ap.add_argument('--voice-dir')
     ap.add_argument('--out', default=os.path.join(os.path.dirname(__file__), '..', '..', 'src', 'sounds.js'))
     a = ap.parse_args()
+    if not a.voice_dir and not a.kokoro: ap.error('give --voice-dir (Santa recorded by santa_voice.py) or --kokoro')
     with tempfile.TemporaryDirectory() as tmp:
         inst = {}
         for name, prog, ch, roots, vel, hold, keep, sr, kbps in INSTRUMENTS:
             inst[name] = {'roots': roots, 'data': [render_note(tmp, name, ch, prog, n, vel, hold, keep, sr, kbps) for n in roots]}
             print('instrument', name, roots)
-        voice = speak_all(tmp, a.kokoro)
+        voice = packed_voice(tmp, a.voice_dir) if a.voice_dir else speak_all(tmp, a.kokoro)
     head = ('// Recorded sounds for Codebreaker, made by tools/sounds/make.py (do not edit by hand). Base64 MP3.\n'
             '// Instrument notes: FluidR3 GM sound font. Copyright (c) 2000-2002, 2008 Frank Wen; (c) 2008 Toby Smithe.\n'
             '// MIT licence: Permission is hereby granted, free of charge, to any person obtaining a copy of this software and\n'
@@ -142,7 +163,8 @@ def main():
             '// SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\n'
             '// OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\n'
             '// DEALINGS IN THE SOFTWARE.\n'
-            '// Santa\'s voice: spoken by the Kokoro-82M voice model (Apache-2.0 licence), voice "am_santa".\n')
+            '// Santa\'s voice: ' + ('spoken by Chatterbox (Resemble AI, MIT licence) in a voice made with Kokoro-82M (Apache-2.0).\n'
+                                    if a.voice_dir else 'spoken by the Kokoro-82M voice model (Apache-2.0 licence), voice "am_santa".\n'))
     body = 'var SOUNDS = ' + json.dumps({'inst': inst, 'voice': voice}, separators=(',', ':'), ensure_ascii=False) + ';\n'
     open(a.out, 'w').write(head + body)
     print('wrote', os.path.relpath(a.out), round(len(body) / 1024), 'KB')
