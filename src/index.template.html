@@ -27,6 +27,8 @@ a{color:var(--gold)}
 .cobalt{background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.85) 0 6%,rgba(255,255,255,0) 32%),radial-gradient(circle at 50% 45%,#5290F2 0 42%,#17388C 100%)}
 .plum{background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.85) 0 6%,rgba(255,255,255,0) 32%),radial-gradient(circle at 50% 45%,#B67BE9 0 42%,#4F1E78 100%)}
 .pearl{background:radial-gradient(circle at 34% 28%,#fff 0 7%,rgba(255,255,255,0) 32%),radial-gradient(circle at 50% 45%,#F5F5F4 0 42%,#9A9A96 100%)}
+.rose{background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.85) 0 6%,rgba(255,255,255,0) 32%),radial-gradient(circle at 50% 45%,#FF7EB6 0 42%,#9C1F5C 100%)}
+.aqua{background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.85) 0 6%,rgba(255,255,255,0) 32%),radial-gradient(circle at 50% 45%,#36D7DD 0 42%,#0B6670 100%)}
 .kb{background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.75) 0 9%,rgba(255,255,255,0) 36%),radial-gradient(circle at 50% 45%,#FDE047 0 45%,#A16207 100%)}
 .kp{background:radial-gradient(circle at 34% 28%,#fff 0 9%,rgba(255,255,255,0) 36%),radial-gradient(circle at 50% 45%,#FFFFFF 0 45%,#9CA3AF 100%)}
 .ghost{background:radial-gradient(circle at 40% 32%,#52525B 0 10%,#27272A 45%,#111113 100%)}
@@ -91,6 +93,30 @@ a.btn-g,a.btn-g:visited{color:var(--ink)}
 .tp.held span{color:var(--gold2)}
 .tp:disabled{opacity:.3}
 .traygrid.dim .tp{opacity:.3}
+/* Expert and Insane: eight colours in the same tray */
+.traygrid.t8{grid-template-columns:repeat(8,minmax(0,1fr));padding:10px 4px 8px;gap:1px}
+.t8 .tp{height:62px;gap:4px}
+.t8 .tp .peg{width:33px;height:33px}
+.t8 .tp span{font-size:9px}
+/* levels: a small badge, and the four cards the Codebreaker picks from */
+.lvb{display:inline-flex;align-items:center;padding:3px 8px;border-radius:999px;font:700 10px/1.2 Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;background:rgba(255,255,255,.1);color:#E4E4E7}
+.lvb.lv-hard{background:rgba(96,165,250,.18);color:#BFDBFE}.lvb.lv-expert{background:rgba(251,146,60,.2);color:#FED7AA}.lvb.lv-insane{background:rgba(239,68,68,.24);color:#FECACA}
+.lvtape{margin-left:auto;display:flex;align-items:center}
+.lvtape .lvb{background:rgba(10,10,14,.85);box-shadow:0 0 0 1px rgba(255,255,255,.14)}
+.lvtape .lvb.lv-hard{color:#BFDBFE}.lvtape .lvb.lv-expert{color:#FED7AA}.lvtape .lvb.lv-insane{color:#FECACA}
+.lvgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.lvcard{display:flex;flex-direction:column;align-items:stretch;gap:7px;padding:12px 12px 11px;border-radius:18px;text-align:left;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);color:var(--ink);transition:transform .15s,box-shadow .15s}
+.lvcard.on{box-shadow:inset 0 0 0 2px var(--sel),0 10px 24px rgba(0,0,0,.45);transform:translateY(-2px)}
+.lvgrid:not(.ro) .lvcard:active{transform:scale(.97)}
+.lvgrid.ro .lvcard{cursor:default}
+.lvtop{display:flex;align-items:baseline;justify-content:space-between;gap:6px}
+.lvname{font-size:21px;font-weight:800;line-height:1}
+.lvx{font:800 20px/1 Inter,sans-serif;color:#E4E4E7}
+.lv-hard .lvx{color:#93C5FD}.lv-expert .lvx{color:#FDBA74}.lv-insane .lvx{color:#FCA5A5}
+.lvsub{font-size:12px;line-height:1.35;color:var(--mut)}
+.lvpegs{display:flex;flex-wrap:wrap;gap:3px}
+.lvpegs .peg{width:14px;height:14px;box-shadow:0 1px 2px rgba(0,0,0,.5)}
+.lvpts{font-size:11.5px;line-height:1.3;color:var(--dim)}
 .tmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:8px;font:600 14px Inter,sans-serif;color:var(--ink)}
 .bottom{margin-top:auto;display:flex;gap:10px;align-items:stretch}
 .hint{font-size:14px;color:#D8CCB8;text-align:center;min-height:20px}
@@ -292,6 +318,8 @@ html[data-theme="hacker"],html[data-theme="hacker"] body{background:#010302}
 [data-theme="hacker"] .logo3d{animation:float 6s ease-in-out infinite}
 [data-theme="hacker"] .tray{background:#000;box-shadow:inset 0 0 0 1px rgba(0,255,127,.22)}
 [data-theme="hacker"] .card{background:rgba(0,255,127,.035);box-shadow:inset 0 0 0 1px rgba(0,255,127,.22)}
+[data-theme="hacker"] .lvcard{background:rgba(0,255,127,.035);box-shadow:inset 0 0 0 1px rgba(0,255,127,.22)}
+[data-theme="hacker"] .lvcard.on{box-shadow:inset 0 0 0 2px #00FF7F,0 0 18px rgba(0,255,127,.3)}
 [data-theme="hacker"] .pill{background:#000;box-shadow:inset 0 0 0 1px rgba(0,255,127,.32)}
 [data-theme="hacker"] .brass{background:#00FF7F;color:#00170A;box-shadow:0 0 14px rgba(0,255,127,.45)}
 [data-theme="hacker"] .chip.pc{background:#000;color:#8CFFC0;box-shadow:inset 0 0 0 1px #00FF7F}
@@ -714,43 +742,22 @@ html[data-theme="xmas"] body::before{background-image:url("data:image/svg+xml,%3
 @keyframes xsplat{0%{transform:scale(.35);opacity:1}6%{transform:scale(1.1)}12%{transform:scale(1)}65%{transform:translateY(0) scaleY(1);opacity:.96}100%{transform:translateY(90px) scaleY(1.25);opacity:0}}
 #app.xjolt{animation:xjolt .4s ease}
 @keyframes xjolt{0%,100%{transform:none}25%{transform:translate(5px,-3px) rotate(.7deg)}55%{transform:translate(-4px,2px) rotate(-.5deg)}80%{transform:translate(2px,0)}}
-.xf-thrower{bottom:-8px;font-size:70px;line-height:1;animation:xthrow 2.1s ease both}
-.xf-thrower.l{left:3%}.xf-thrower.r{right:3%}
-.xf-thrower span{display:inline-block}.xf-thrower.r span{transform:scaleX(-1)}
-@keyframes xthrow{0%{transform:translateY(110%)}18%{transform:translateY(0) rotate(0)}28%{transform:translateY(-8px) rotate(-20deg)}40%{transform:translateY(0) rotate(16deg)}74%{transform:translateY(0) rotate(0)}100%{transform:translateY(115%)}}
 .xf-santa{display:flex;align-items:center;gap:4px}
-.xf-santa .xf-face{font-size:128px;line-height:1;filter:drop-shadow(0 10px 18px rgba(0,0,0,.5));animation:xlaugh .42s ease-in-out .6s 6 alternate}
+.xf-santa .xf-face{font-size:128px;line-height:1;transform-origin:50% 100%;filter:drop-shadow(0 10px 18px rgba(0,0,0,.5));animation:xlaugh .5s ease-in-out .6s 6 alternate}
 .xf-santa.l{left:0;top:32%;animation:xsl 4.3s cubic-bezier(.3,.7,.3,1) both}
 .xf-santa.r{right:0;top:28%;flex-direction:row-reverse;animation:xsr 4.3s cubic-bezier(.3,.7,.3,1) both}
 .xf-santa.b{left:50%;bottom:0;flex-direction:column-reverse;align-items:center;animation:xsb 4.3s cubic-bezier(.3,.7,.3,1) both}
 @keyframes xsl{0%{transform:translateX(-110%) rotate(-30deg)}14%,82%{transform:translateX(-16%) rotate(12deg)}100%{transform:translateX(-125%) rotate(-30deg)}}
 @keyframes xsr{0%{transform:translateX(110%) rotate(30deg)}14%,82%{transform:translateX(16%) rotate(-12deg)}100%{transform:translateX(125%) rotate(30deg)}}
 @keyframes xsb{0%{transform:translate(-50%,110%)}14%,82%{transform:translate(-50%,18%)}100%{transform:translate(-50%,125%)}}
-@keyframes xlaugh{from{transform:rotate(-7deg) translateY(0)}to{transform:rotate(7deg) translateY(-7px)}}
+@keyframes xlaugh{from{transform:rotate(-2.5deg) translateY(0)}to{transform:rotate(2.5deg) translateY(-5px)}}
 .xf-bubble{max-width:210px;padding:10px 15px 8px;border-radius:20px;background:#FFF8EE;color:#B3192A;font:700 24px/1.05 'Mountains of Christmas',Georgia,serif;text-align:center;box-shadow:0 8px 22px rgba(0,0,0,.45),inset 0 -3px 0 rgba(179,25,42,.15);animation:xbub .4s cubic-bezier(.3,.7,.4,1.45) .5s both}
 .xf-bubble.sm{font-size:20px}
 @keyframes xbub{from{transform:scale(0);opacity:0}to{transform:none;opacity:1}}
-.xf-parade{left:0;bottom:calc(10px + env(safe-area-inset-bottom));display:flex;align-items:flex-end;gap:2px;font-size:48px;line-height:1;white-space:nowrap;animation:xparade 6.4s linear both}
-.xf-parade.top{bottom:auto;top:calc(56px + env(safe-area-inset-top))}
-.xf-parade span{display:inline-block;animation:gallop .3s ease-in-out infinite alternate}
-.xf-parade span:nth-child(2){animation-delay:.1s}.xf-parade span:nth-child(3){animation-delay:.2s}.xf-parade span:nth-child(4){animation-delay:.05s}
-.xf-parade .sled{position:relative;font-size:58px}.xf-parade .sled b{position:absolute;left:12px;bottom:22px;font-size:38px;font-weight:400}
-.xf-parade .trail{font-size:30px}
-.xf-parade.elves{animation-name:xparadeR;font-size:40px}
-@keyframes xparade{from{transform:translateX(100vw)}to{transform:translateX(-110%)}}
-@keyframes xparadeR{from{transform:translateX(-110%)}to{transform:translateX(100vw)}}
-@keyframes gallop{from{transform:translateY(0) rotate(-5deg)}to{transform:translateY(-12px) rotate(5deg)}}
 .xf-rain{top:-70px;line-height:1;animation:xrain 3s cubic-bezier(.4,0,.8,.6) both}
 @keyframes xrain{from{transform:translateY(0) rotate(0)}to{transform:translateY(calc(100vh + 140px)) rotate(var(--r))}}
 .xf-gust{inset:-10% -50%;opacity:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cg fill='white'%3E%3Ccircle cx='156.1' cy='164.3' r='1.4' fill-opacity='1.00'/%3E%3Ccircle cx='150.9' cy='96.2' r='2.7' fill-opacity='0.81'/%3E%3Ccircle cx='6.2' cy='52.9' r='1.7' fill-opacity='0.96'/%3E%3Ccircle cx='49.3' cy='125.3' r='2.4' fill-opacity='0.65'/%3E%3Ccircle cx='82.6' cy='98.9' r='2.6' fill-opacity='0.74'/%3E%3Ccircle cx='177.7' cy='145.0' r='1.1' fill-opacity='0.95'/%3E%3Ccircle cx='109.9' cy='169.1' r='1.5' fill-opacity='0.91'/%3E%3Ccircle cx='128.8' cy='71.9' r='1.8' fill-opacity='0.84'/%3E%3Ccircle cx='176.1' cy='123.5' r='2.4' fill-opacity='0.87'/%3E%3Ccircle cx='151.6' cy='106.0' r='2.6' fill-opacity='0.62'/%3E%3Ccircle cx='155.8' cy='173.4' r='2.3' fill-opacity='0.83'/%3E%3Ccircle cx='168.2' cy='101.8' r='3.0' fill-opacity='0.82'/%3E%3Ccircle cx='102.6' cy='165.1' r='3.0' fill-opacity='0.84'/%3E%3Ccircle cx='97.6' cy='99.4' r='2.0' fill-opacity='0.75'/%3E%3Ccircle cx='40.9' cy='52.0' r='1.5' fill-opacity='0.98'/%3E%3Ccircle cx='73.2' cy='157.7' r='2.0' fill-opacity='1.00'/%3E%3Ccircle cx='106.8' cy='61.7' r='1.9' fill-opacity='0.71'/%3E%3Ccircle cx='59.1' cy='51.5' r='1.6' fill-opacity='0.75'/%3E%3Ccircle cx='4.6' cy='170.2' r='2.8' fill-opacity='0.74'/%3E%3Ccircle cx='151.0' cy='8.9' r='2.4' fill-opacity='0.84'/%3E%3Ccircle cx='158.7' cy='176.3' r='2.3' fill-opacity='0.93'/%3E%3Ccircle cx='125.7' cy='16.6' r='1.2' fill-opacity='0.65'/%3E%3Ccircle cx='135.8' cy='84.9' r='1.8' fill-opacity='0.80'/%3E%3Ccircle cx='169.0' cy='86.9' r='2.8' fill-opacity='0.75'/%3E%3Ccircle cx='117.8' cy='140.2' r='1.4' fill-opacity='0.96'/%3E%3Ccircle cx='35.4' cy='28.2' r='3.1' fill-opacity='0.69'/%3E%3Ccircle cx='77.3' cy='169.2' r='1.5' fill-opacity='0.86'/%3E%3Ccircle cx='129.0' cy='14.0' r='1.3' fill-opacity='0.99'/%3E%3Ccircle cx='148.8' cy='120.1' r='2.4' fill-opacity='0.80'/%3E%3Ccircle cx='163.7' cy='4.4' r='1.6' fill-opacity='0.71'/%3E%3Ccircle cx='115.4' cy='169.1' r='1.5' fill-opacity='0.64'/%3E%3Ccircle cx='43.7' cy='153.9' r='2.4' fill-opacity='0.66'/%3E%3Ccircle cx='127.6' cy='73.5' r='1.1' fill-opacity='0.73'/%3E%3Ccircle cx='153.7' cy='171.1' r='1.9' fill-opacity='0.91'/%3E%3Ccircle cx='167.9' cy='19.2' r='1.4' fill-opacity='0.73'/%3E%3Ccircle cx='59.5' cy='115.1' r='3.2' fill-opacity='0.68'/%3E%3Ccircle cx='49.9' cy='92.5' r='2.6' fill-opacity='0.66'/%3E%3Ccircle cx='101.5' cy='111.8' r='2.7' fill-opacity='0.74'/%3E%3Ccircle cx='57.6' cy='103.8' r='1.8' fill-opacity='0.78'/%3E%3Ccircle cx='139.9' cy='175.2' r='3.2' fill-opacity='0.67'/%3E%3C/g%3E%3C/svg%3E") 0 0/180px 180px,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='b'%3E%3CfeGaussianBlur stdDeviation='0.8'/%3E%3C/filter%3E%3Cg fill='white' filter='url(%23b)'%3E%3Ccircle cx='77.1' cy='94.2' r='2.7' fill-opacity='0.87'/%3E%3Ccircle cx='147.9' cy='75.0' r='3.7' fill-opacity='0.65'/%3E%3Ccircle cx='266.3' cy='127.6' r='2.7' fill-opacity='0.63'/%3E%3Ccircle cx='16.0' cy='229.0' r='2.8' fill-opacity='0.73'/%3E%3Ccircle cx='178.0' cy='28.3' r='3.9' fill-opacity='0.78'/%3E%3Ccircle cx='279.5' cy='281.0' r='4.6' fill-opacity='0.74'/%3E%3Ccircle cx='145.8' cy='129.0' r='2.9' fill-opacity='0.77'/%3E%3Ccircle cx='-0.3' cy='151.0' r='4.3' fill-opacity='0.65'/%3E%3Ccircle cx='299.7' cy='151.0' r='4.3' fill-opacity='0.65'/%3E%3Ccircle cx='112.6' cy='127.0' r='4.5' fill-opacity='0.69'/%3E%3Ccircle cx='228.1' cy='44.5' r='4.1' fill-opacity='0.73'/%3E%3Ccircle cx='-2.5' cy='5.0' r='3.1' fill-opacity='0.88'/%3E%3Ccircle cx='297.5' cy='5.0' r='3.1' fill-opacity='0.88'/%3E%3Ccircle cx='132.1' cy='83.7' r='4.3' fill-opacity='0.71'/%3E%3Ccircle cx='263.8' cy='163.7' r='2.7' fill-opacity='0.59'/%3E%3C/g%3E%3C/svg%3E") 0 0/240px 240px;animation:xgust 3.1s ease-in-out both}
 @keyframes xgust{0%{opacity:0;transform:translateX(30%) skewX(-14deg)}20%,80%{opacity:1}100%{opacity:0;transform:translateX(-30%) skewX(-14deg)}}
-.xf-peek{display:flex;align-items:center;gap:6px}
-.xf-peek .xf-pk{font-size:84px;line-height:1;filter:drop-shadow(0 8px 14px rgba(0,0,0,.45))}
-.xf-peek.l{left:0;bottom:24%;animation:xsl 3.1s cubic-bezier(.3,.7,.3,1) both}
-.xf-peek.r{right:0;bottom:28%;flex-direction:row-reverse;animation:xsr 3.1s cubic-bezier(.3,.7,.3,1) both}
-.xf-dash{left:0;font-size:58px;line-height:1;white-space:nowrap;animation:xdash 1.35s cubic-bezier(.5,0,.5,1) both}
-.xf-dash .gift{display:inline-block;font-size:30px;vertical-align:top;margin-left:-16px;animation:gallop .25s ease-in-out infinite alternate}
-@keyframes xdash{from{transform:translateX(100vw)}to{transform:translateX(-120%)}}
 /* the opening titles' crowd */
 .xh.h9{left:12%;bottom:17%;font-size:46px;animation:fade .5s ease .7s both}.xh.h10{right:23%;bottom:42%;font-size:34px;animation:fade .5s ease .8s both}
 .xh.h11{left:44%;bottom:14%;font-size:22px;animation:giftpop .6s cubic-bezier(.3,.7,.4,1.4) 2.9s both}.xh.h12{left:23%;bottom:7%;font-size:34px;animation:fade .5s ease 1s both}
@@ -822,6 +829,11 @@ html[data-theme="xmas"] body::after{background:none;animation:none}
 [data-theme="xmas"] .cobalt{background:radial-gradient(circle at 33% 27%,rgba(255,255,255,.95) 0 5%,rgba(255,255,255,.4) 11%,rgba(255,255,255,0) 21%),radial-gradient(circle at 66% 76%,rgba(255,255,255,.22) 0 6%,rgba(255,255,255,0) 16%),radial-gradient(circle at 40% 34%,#A6CBFF 0%,#2457B5 50%,#071A44 100%)}
 [data-theme="xmas"] .plum{background:radial-gradient(circle at 33% 27%,rgba(255,255,255,.95) 0 5%,rgba(255,255,255,.4) 11%,rgba(255,255,255,0) 21%),radial-gradient(circle at 66% 76%,rgba(255,255,255,.22) 0 6%,rgba(255,255,255,0) 16%),radial-gradient(circle at 40% 34%,#E8AEEF 0%,#7D3190 50%,#290735 100%)}
 [data-theme="xmas"] .pearl{background:radial-gradient(circle at 33% 27%,#fff 0 6%,rgba(255,255,255,.5) 12%,rgba(255,255,255,0) 22%),radial-gradient(circle at 40% 34%,#FFFFFF 0%,#E2DCD1 50%,#867E72 100%)}
+[data-theme="xmas"] .rose{background:radial-gradient(circle at 33% 27%,rgba(255,255,255,.95) 0 5%,rgba(255,255,255,.4) 11%,rgba(255,255,255,0) 21%),radial-gradient(circle at 66% 76%,rgba(255,255,255,.22) 0 6%,rgba(255,255,255,0) 16%),radial-gradient(circle at 40% 34%,#FFB8D6 0%,#D23F7E 50%,#4D0A26 100%)}
+[data-theme="xmas"] .aqua{background:radial-gradient(circle at 33% 27%,rgba(255,255,255,.95) 0 5%,rgba(255,255,255,.4) 11%,rgba(255,255,255,0) 21%),radial-gradient(circle at 66% 76%,rgba(255,255,255,.22) 0 6%,rgba(255,255,255,0) 16%),radial-gradient(circle at 40% 34%,#B0F3F2 0%,#1A9EA6 50%,#04363B 100%)}
+[data-theme="xmas"] .lvcard{background:linear-gradient(180deg,rgba(255,240,210,.08),rgba(255,240,210,.03));box-shadow:inset 0 0 0 1px rgba(227,179,90,.35)}
+[data-theme="xmas"] .lvcard.on{box-shadow:inset 0 0 0 2px #F3D58C,0 0 22px rgba(255,200,110,.35),0 10px 24px rgba(0,0,0,.45)}
+[data-theme="xmas"] .lvname{font-family:'Cinzel',Georgia,serif;font-weight:700;color:#F8DE9D}
 [data-theme="xmas"] .hole>.peg::before,[data-theme="xmas"] .tp .peg::before,[data-theme="xmas"] .spegs .peg::before{background:linear-gradient(90deg,#6E4914,#F6D98C 42%,#C8902F 62%,#6E4914)}
 [data-theme="xmas"] .kb{background:radial-gradient(circle at 42% 36%,#FFF7D6,#F7CD62 45%,#B37B1F)}
 [data-theme="xmas"] .kp{background:radial-gradient(circle at 42% 36%,#FFFFFF,#E9EDF3 50%,#98A2B4)}
@@ -873,8 +885,6 @@ html[data-theme="xmas"] body::after{background:none;animation:none}
 .xa-star{border-radius:0;box-shadow:none;background:radial-gradient(circle at 42% 36%,#FFF7D6,#F7CD62 45%,#B37B1F);clip-path:polygon(50% 0,61.8% 35.4%,98.1% 35.4%,68.8% 57.3%,79.4% 91%,50% 70%,20.6% 91%,31.2% 57.3%,1.9% 35.4%,38.2% 35.4%)}
 .chip .xa{font-size:15px;margin:-2px 2px -2px -3px}
 .xbadge.xa{font-size:30px;right:-10px;top:-12px}
-.xa-band{display:inline-block;height:150px;background:50% 100%/contain no-repeat}
-.xa-deerband{width:308px;background-image:var(--x-deer)}.xa-elfband{width:166px;background-image:var(--x-elves)}
 /* the visitors, painted */
 [data-theme="xmas"] .xf-santa .xf-face{font-size:0;width:min(300px,74vw);aspect-ratio:560/607;background:var(--x-santa) 50% 100%/contain no-repeat;filter:drop-shadow(0 12px 20px rgba(0,0,0,.5))}
 [data-theme="xmas"] .xf-santa.b .xf-face{width:min(330px,82vw)}
@@ -882,12 +892,73 @@ html[data-theme="xmas"] body::after{background:none;animation:none}
 [data-theme="xmas"] .xf-bubble.sm{font-size:26px}
 [data-theme="xmas"] .xf-splat{background:var(--x-splat) 50%/contain no-repeat;filter:drop-shadow(0 4px 8px rgba(0,0,0,.25));rotate:var(--r,0deg)}
 [data-theme="xmas"] .xf-splat svg{display:none}
-[data-theme="xmas"] .xf-ball{background:radial-gradient(circle at 34% 28%,#FFFFFF 0 26%,#EEF3FA 50%,#B9C9DE 82%,#8FA3BD 100%)}
-[data-theme="xmas"] .xf-thrower{font-size:92px}
-[data-theme="xmas"] .xf-peek .xf-pk{font-size:104px;filter:none}
 [data-theme="xmas"] .xf-part{color:#F8DE9D;text-shadow:0 0 8px rgba(255,200,110,.85)}
-[data-theme="xmas"] .xf-parade{bottom:calc(4px + env(safe-area-inset-bottom))}
-[data-theme="xmas"] .xf-parade.top{top:calc(54px + env(safe-area-inset-top))}
+[data-theme="xmas"] .xf-splat{filter:none}
+[data-theme="xmas"] .xf-rain .xa-gift{filter:none}
+/* the painted visitors: characters cut out of the reference paintings. The outer box travels, the inner one bobs or rocks */
+.xv{position:absolute;transform-origin:50% 100%;will-change:transform}
+.xv .xb{position:relative;transform-origin:50% 100%}
+.xv .xc{position:relative;display:block;width:100%;background-position:50% 100%;background-size:contain;background-repeat:no-repeat}
+.xv.xflip .xc{transform:scaleX(-1)}
+.xc-elf{aspect-ratio:646/682;background-image:var(--x-c-elf)}
+.xc-head{aspect-ratio:269/403;background-image:var(--x-c-elfhead)}
+.xc-deer{aspect-ratio:411/781;background-image:var(--x-c-deer)}
+.xc-team{aspect-ratio:912/782;background-image:var(--x-c-team)}
+.xc-snowman{aspect-ratio:820/939;background-image:var(--x-c-snowman)}
+.xv .xf-bubble{position:absolute;width:max-content;max-width:190px}
+/* the waving elf: up from a bottom corner, the cut edges of the painting off screen */
+.xv-elf{bottom:0;width:min(232px,58vw)}
+.xv-elf.l{left:calc(min(232px,58vw) * -.15)}.xv-elf.r{right:calc(min(232px,58vw) * -.15)}
+.xv-elf .xf-bubble{bottom:82%}.xv-elf.l .xf-bubble{left:44%}.xv-elf.r .xf-bubble{right:44%}
+.xv-elf.wave .xb{animation:xrock .52s ease-in-out infinite alternate}
+@keyframes xrock{from{transform:rotate(-2deg)}to{transform:rotate(3deg)}}
+/* the ginger elf leans in from a side; the box's bottom middle is his neck, just off screen */
+.xv-head{width:min(124px,32vw)}
+.xv-head.l{left:calc(min(124px,32vw) * -.5 - 14px)}.xv-head.r{right:calc(min(124px,32vw) * -.5 - 14px)}
+.xv-head .xf-bubble{bottom:58%}.xv-head.l .xf-bubble{left:168%}.xv-head.r .xf-bubble{right:168%}
+/* Rudolph: walks in, stops, his nose glows */
+.xv-deer{left:0;bottom:-2%;width:min(130px,34vw)}
+.xv-deer .xf-bubble{bottom:90%;left:62%}.xv-deer.xflip .xf-bubble{left:auto;right:62%}
+.xglow{position:absolute;left:83%;top:36.5%;width:56%;aspect-ratio:1;margin:-28% 0 0 -28%;border-radius:50%;background:radial-gradient(circle,rgba(255,246,220,.95) 0,rgba(255,128,84,.75) 16%,rgba(255,52,40,.3) 40%,rgba(255,40,30,0) 68%);mix-blend-mode:screen;opacity:0}
+.xv-deer.glow .xglow{animation:xglow .62s ease-in-out 5 alternate}
+@keyframes xglow{from{opacity:.1;transform:scale(.6)}to{opacity:1;transform:scale(1.2)}}
+.xv.walk .xb{animation:xstep .27s ease-in-out infinite alternate}
+@keyframes xstep{from{transform:translateY(0) rotate(-1deg)}to{transform:translateY(-5px) rotate(1deg)}}
+/* the reindeer team: along the bottom, or flying across the sky */
+.xv-team{left:0;bottom:-2%;width:min(270px,70vw)}
+.xv-team.sky{bottom:auto;top:calc(76px + env(safe-area-inset-top));width:min(210px,56vw)}
+.xv-team.sky .xb{animation-duration:.4s}
+/* the snowman: in from a bottom corner, wobbling */
+.xv-snow{bottom:-4%;width:min(222px,57vw)}
+.xv-snow.l{left:-7%}.xv-snow.r{right:-7%}
+.xv-snow .xb{animation:xwob 1.25s ease-in-out infinite alternate}
+@keyframes xwob{from{transform:rotate(-2.5deg)}to{transform:rotate(2.5deg)}}
+.xv-snow .xf-bubble{bottom:86%}.xv-snow.l .xf-bubble{left:50%}.xv-snow.r .xf-bubble{right:50%}
+/* a present tossed across the screen when a guess is handed over */
+.xv-gift{left:0;top:0;width:58px;aspect-ratio:272/198;background:var(--x-gift) 50%/contain no-repeat;will-change:transform}
+/* the snowball fight between phones: the painted snowball, a name tag, and a snow shower with a drift */
+.xf-ball{background:var(--x-ball) 50%/contain no-repeat;border-radius:0;box-shadow:none;will-change:transform}
+.xf-tag{transform:translateX(-50%);padding:5px 14px 4px;border-radius:999px;background:var(--x-parch) 50%/cover,#F1E3C3;color:#2A1A10;font:400 24px/1.1 'Pinyon Script',cursive;box-shadow:0 6px 16px rgba(0,0,0,.5),inset 0 0 0 1px rgba(120,80,30,.4);white-space:nowrap;animation:xtag 3.4s ease both}
+@keyframes xtag{0%{opacity:0;transform:translate(-50%,10px) scale(.8)}12%,82%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-8px)}}
+.xf-snow{inset:0}
+.xf-snow i{position:absolute;top:0;left:var(--x);width:var(--s);height:var(--s);border-radius:50%;background:radial-gradient(circle at 40% 38%,#fff 0 34%,rgba(240,246,255,.85) 55%,rgba(220,232,250,0) 72%);opacity:var(--o);animation:xsfall var(--d) linear var(--dl) both;will-change:transform}
+@keyframes xsfall{from{transform:translate3d(0,-40px,0)}to{transform:translate3d(var(--dx),calc(100vh + 40px),0)}}
+.xf-frost{inset:0;opacity:0;background:radial-gradient(120% 70% at 0 0,rgba(235,244,255,.62),rgba(235,244,255,0) 42%),radial-gradient(120% 70% at 100% 0,rgba(235,244,255,.56),rgba(235,244,255,0) 40%),radial-gradient(130% 60% at 50% 100%,rgba(235,244,255,.34),rgba(235,244,255,0) 46%)}
+.xf-drift{left:-2%;right:-2%;bottom:-6px;height:min(118px,15vh);background:var(--x-drift) 50% 100%/100% 100% no-repeat;transform:translateY(100%);will-change:transform}
+/* the snowball button in the game header, and its sheet */
+/* with the snowball button there, a narrow header keeps the role chip's portrait and hides its word (still read out) */
+.chip .ctx{display:inline}
+@media (max-width:420px){[data-theme="xmas"] .hdr.fxon .chip{padding:4px}[data-theme="xmas"] .hdr.fxon .chip .xa{margin:0}[data-theme="xmas"] .hdr.fxon .chip .ctx{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}[data-theme="xmas"] .hdr.fxon>div:last-child{gap:6px!important}}
+.snowbtn{width:36px;height:36px;border-radius:50%;flex:none;background:var(--x-ball) 50% 50%/80% no-repeat,radial-gradient(circle at 50% 35%,rgba(255,255,255,.16),rgba(255,255,255,.05));box-shadow:0 0 0 1.5px rgba(227,179,90,.75),0 3px 8px rgba(0,0,0,.45)}
+.snowbtn:active{transform:scale(.9)}
+.snowbtn.hit{animation:xwig .42s ease-in-out 8 alternate}
+@keyframes xwig{from{transform:rotate(-14deg)}to{transform:rotate(14deg) scale(1.12)}}
+.fxsheet .segs{flex-wrap:wrap;margin:0 0 14px}
+.fxsheet .seg{flex:1 1 28%;min-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 6px}
+.fxsheet .fxbtn{display:flex;align-items:center;justify-content:center;gap:10px}
+.fxsheet .fxbtn i{width:28px;height:28px;flex:none;background:var(--x-ball) 50%/contain no-repeat}
+.fxsheet .fxbtn i.fl{background:radial-gradient(circle at 30% 35%,#fff 0 2.5px,transparent 3.5px),radial-gradient(circle at 68% 28%,#fff 0 2px,transparent 3px),radial-gradient(circle at 52% 66%,#fff 0 3px,transparent 4px),radial-gradient(circle at 20% 78%,#fff 0 1.8px,transparent 2.8px),radial-gradient(circle at 82% 70%,#fff 0 2.2px,transparent 3.2px)}
+.fxsheet p{margin:0 0 14px;font-size:15px;line-height:1.45;color:var(--mut)}
 @media (prefers-reduced-motion:reduce){#xcrys{display:none!important}}
 </style>
 </head>
