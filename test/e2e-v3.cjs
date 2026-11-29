@@ -149,6 +149,7 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); };
   await tap(A, '[data-a="toSides"]');
   for (const p of all) await waitScreen(p, 'sides');
   await tap(A, '[data-a="rule"][data-k="mode"][data-v="team"]');
+  await tap(A, '[data-a="rule"][data-k="level"][data-v="hard"]');      // Hard: the code below repeats a colour
   await sleep(300);
   for (const p of [B, Cc]) await tap(p, '[data-a="agree"][data-on="1"]');
   await sleep(300);

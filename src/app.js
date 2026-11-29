@@ -3,9 +3,19 @@
 
   // ---------- constants ----------
   var COLORS = ['ruby', 'amber', 'jade', 'cobalt', 'plum', 'pearl'];
-  var CN = { ruby: 'Ruby', amber: 'Amber', jade: 'Jade', cobalt: 'Cobalt', plum: 'Plum', pearl: 'Pearl' };
+  var CN = { ruby: 'Ruby', amber: 'Amber', jade: 'Jade', cobalt: 'Cobalt', plum: 'Plum', pearl: 'Pearl', rose: 'Rose', aqua: 'Aqua' };
+  // Levels: how many colours the code uses, whether a colour may repeat, and what a round's points are multiplied by.
+  // Expert and Insane add two colours; players' own token colours stay the first six.
+  var EXTRA = ['rose', 'aqua'];
+  var LEVELS = ['normal', 'hard', 'expert', 'insane'];
+  var LV = {
+    normal: { name: 'Normal', n: 6, repeats: false, x: 1 },
+    hard: { name: 'Hard', n: 6, repeats: true, x: 2 },
+    expert: { name: 'Expert', n: 8, repeats: false, x: 3 },
+    insane: { name: 'Insane', n: 8, repeats: true, x: 4 }
+  };
   var ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  var PREFIX = 'codebreaker-v3-';
+  var PREFIX = 'codebreaker-v4-', OLD_PREFIX = 'codebreaker-v3-';
   var MAX_PLAYERS = 6;
   var STYLE_NAMES = { noir: 'Noir', hacker: 'Hacker', xmas: 'Christmas' };
   // Santa's sleigh and reindeer as one silhouette (the Christmas style flies it across the sky)
@@ -29,6 +39,8 @@
   function cleanCode(s) { return String(s || '').toUpperCase().split('').filter(function (ch) { return ALPH.indexOf(ch) >= 0; }).join('').slice(0, 4); }
   function cleanName(s) { return String(s || '').replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 14); }
   function okColor(c) { return COLORS.indexOf(c) >= 0; }
+  function palette(lv) { return LV[lv] && LV[lv].n === 8 ? COLORS.concat(EXTRA) : COLORS; }
+  function lvText(lv) { var l = LV[lv]; return l.n + ' colours, ' + (l.repeats ? 'repeats allowed' : 'each colour once'); }
   function okIdx(i) { return typeof i === 'number' && i >= 0 && i < 4 && Math.floor(i) === i; }
   function count(arr, v) { return arr.filter(function (x) { return x === v; }).length; }
   function fmt(n) { n = n || 0; return n < 0 ? '−' + (-n) : String(n); }
@@ -49,6 +61,9 @@
     if (R.mode === 'team') return R.crackers.indexOf(pid) >= 0 ? 'team' : null;
     return R.boards[pid] ? pid : null;
   }
+  // the game's level (a save from before levels had a repeat-colours switch instead), and the round's
+  function gameLevel(G) { return LV[G.rules.level] ? G.rules.level : (G.rules.repeats === false ? 'normal' : 'hard'); }
+  function roundLevel(G) { var R = G.round; return R && LV[R.level] ? R.level : gameLevel(G); }
   function turnPid(R, bid) {
     if (bid !== 'team') return bid;
     var b = R.boards.team;
@@ -62,7 +77,7 @@
       v: 3, code: code, game: 0, seq: 0, tick: 0, phase: 'lobby',
       players: { host: { name: cleanName(prof && prof.name), token: tok, ready: false, connected: true, id: null } },
       order: ['host'],
-      rules: { turns: 2, scoring: 'maker', mode: 'own', finish: 'all', rows: 10, repeats: true, check: 'each', penalty: 1, hints: 2, hintCost: 1, style: localStyle() },
+      rules: { turns: 2, scoring: 'maker', mode: 'own', finish: 'all', rows: 10, level: 'normal', pick: 'host', check: 'each', penalty: 1, hints: 2, hintCost: 1, style: localStyle() },
       firstMaker: 'host', agreed: {}, scores: {}, history: [], makers: [], round: null, nextReady: {},
       hintLog: {}, notices: []
     };
@@ -106,6 +121,10 @@
         }
       }
     }
+    if (R && G.phase === 'level' && R.picker === pid) {
+      R.picker = pickerOf(G);
+      if (!R.picker) { R.level = gameLevel(G); G.phase = 'setcode'; }
+    }
     checkRoundEnd(G);
     checkNextReady(G);
     return true;
@@ -127,8 +146,17 @@
     var mode = crackers.length > 1 && G.rules.mode === 'team' ? 'team' : 'own', boards = {};
     if (mode === 'team') boards.team = emptyBoard();
     else crackers.forEach(function (p) { boards[p] = emptyBoard(); });
-    G.round = { n: n, maker: maker, crackers: crackers, mode: mode, secret: [null, null, null, null], boards: boards, result: null, penalty: 0 };
-    G.phase = 'setcode'; G.nextReady = {};
+    G.round = { n: n, maker: maker, crackers: crackers, mode: mode, secret: [null, null, null, null], boards: boards, result: null, penalty: 0, level: null, picker: null };
+    G.nextReady = {};
+    if (G.rules.pick === 'breaker') { G.round.picker = pickerOf(G); G.phase = 'level'; }
+    if (!G.round.picker) { G.round.level = gameLevel(G); G.phase = 'setcode'; }
+  }
+  // The Codebreaker who is furthest behind picks the level (on a tie, the first after the Codemaker). Someone offline
+  // only picks when nobody else can.
+  function pickerOf(G) {
+    var R = G.round, on = R.crackers.filter(function (p) { return G.players[p] && G.players[p].connected; });
+    var pool = on.length ? on : R.crackers.filter(function (p) { return G.players[p]; });
+    return pool.reduce(function (best, p) { return best === null || (G.scores[p] || 0) < (G.scores[best] || 0) ? p : best; }, null);
   }
   function feedback(secret, guess) {
     var b = 0, w = 0, sc = {}, gc = {}, i;
@@ -149,17 +177,18 @@
   //  'maker'   (the original board game) the Codemaker gets 1 point per guess used on every board, +1 per board that never cracks it.
   //  'breaker' a Codebreaker who cracks the code gets (rows - guesses used + 1): guess 1 is worth the most, the last row 1, not cracked 0.
   //            On a shared board every Codebreaker on the team gets the team's points. The Codemaker scores nothing.
-  // Either way, hints cost the asker and corrected scores cost the Codemaker.
+  // Either way the round's level multiplies those points (Normal x1, Hard x2, Expert x3, Insane x4).
+  // Hints cost the asker and corrected scores cost the Codemaker, at any level.
   function scoringOf(G) { return G.rules.scoring === 'breaker' ? 'breaker' : 'maker'; }
   function finishRound(G) {
-    var R = G.round, results = {}, makerPts = 0, scoring = scoringOf(G);
+    var R = G.round, results = {}, makerPts = 0, scoring = scoringOf(G), lv = roundLevel(G), x = LV[lv].x;
     Object.keys(R.boards).forEach(function (id) {
       var b = R.boards[id], used = b.guesses.length, wrong = [], p;
       if (scoring === 'breaker') {
-        p = b.cracked ? G.rules.rows - used + 1 : 0;
+        p = b.cracked ? (G.rules.rows - used + 1) * x : 0;
         (id === 'team' ? R.crackers : [id]).forEach(function (q) { if (G.scores[q] !== undefined) G.scores[q] += p; });
       } else {
-        p = R.firstWin ? (id === R.firstWin ? used : 0) : used + (b.cracked ? 0 : 1);
+        p = (R.firstWin ? (id === R.firstWin ? used : 0) : used + (b.cracked ? 0 : 1)) * x;
         makerPts += p;
       }
       b.guesses.forEach(function (g, i) {
@@ -169,8 +198,8 @@
       results[id] = { name: id === 'team' ? 'Team' : (G.players[id] ? G.players[id].name : ''), cracked: b.cracked, stopped: !!(R.firstWin && id !== R.firstWin), used: used, pts: p, wrong: wrong, fixed: b.guesses.filter(function (g) { return g.fixed; }).length };
     });
     if (G.scores[R.maker] !== undefined) G.scores[R.maker] += makerPts;
-    R.result = { results: results, makerPts: makerPts, penalty: R.penalty, firstWin: R.firstWin || null, scoring: scoring };
-    G.history.push({ n: R.n, maker: R.maker, makerName: G.players[R.maker] ? G.players[R.maker].name : '', makerPts: makerPts, penalty: R.penalty, mode: R.mode, results: results, scoring: scoring });
+    R.result = { results: results, makerPts: makerPts, penalty: R.penalty, firstWin: R.firstWin || null, scoring: scoring, level: lv };
+    G.history.push({ n: R.n, maker: R.maker, makerName: G.players[R.maker] ? G.players[R.maker].name : '', makerPts: makerPts, penalty: R.penalty, mode: R.mode, results: results, scoring: scoring, level: lv });
     G.phase = 'reveal'; G.nextReady = {};
   }
   function checkNextReady(G) {
@@ -233,9 +262,13 @@
         if (a.mode === 'own' || a.mode === 'team') G.rules.mode = a.mode;
         if (a.finish === 'all' || a.finish === 'first') G.rules.finish = a.finish;
         if (a.scoring === 'maker' || a.scoring === 'breaker') G.rules.scoring = a.scoring;
+        // Codebreakers pick the level to earn more for cracking it, so that only goes with "Codebreakers score"
+        if (LV[a.level]) { G.rules.level = a.level; delete G.rules.repeats; }
+        if (a.pick === 'host' || a.pick === 'breaker') G.rules.pick = a.pick;
+        if (a.pick === 'breaker') G.rules.scoring = 'breaker';
+        if (a.scoring === 'maker') G.rules.pick = 'host';
         if (STYLE_NAMES[a.style]) G.rules.style = a.style;
         if ([8, 10, 12].indexOf(a.rows) >= 0) G.rules.rows = a.rows;
-        if (typeof a.repeats === 'boolean') G.rules.repeats = a.repeats;
         if (['off', 'reveal', 'each'].indexOf(a.check) >= 0) G.rules.check = a.check;
         if ([1, 2, 3].indexOf(a.penalty) >= 0) G.rules.penalty = a.penalty;
         if ([0, 1, 2, 3, 5].indexOf(a.hints) >= 0) G.rules.hints = a.hints;
@@ -247,15 +280,20 @@
       case 'start':
         if (!isHost || G.phase !== 'sides' || !sidesReady(G)) return false;
         startGame(G); return true;
+      case 'level':
+        // the picker chooses; the host can choose for a picker whose phone is offline
+        if (G.phase !== 'level' || !LV[a.lv] || !(who === R.picker || (isHost && G.players[R.picker] && !G.players[R.picker].connected))) return false;
+        R.level = a.lv; G.phase = 'setcode'; return true;
       case 'secret':
         if (G.phase !== 'setcode' || !maker || !okIdx(a.i)) return false;
         c = a.c == null ? null : a.c;
-        if (c !== null && !okColor(c)) return false;
-        if (c && !G.rules.repeats && R.secret.some(function (x, j) { return x === c && j !== a.i; })) return false;
+        if (c !== null && palette(roundLevel(G)).indexOf(c) < 0) return false;
+        if (c && !LV[roundLevel(G)].repeats && R.secret.some(function (x, j) { return x === c && j !== a.i; })) return false;
         R.secret[a.i] = c; return true;
       case 'secretAll':
-        if (G.phase !== 'setcode' || !maker || !Array.isArray(a.code) || a.code.length !== 4 || !a.code.every(okColor)) return false;
-        if (!G.rules.repeats && new Set(a.code).size !== 4) return false;
+        if (G.phase !== 'setcode' || !maker || !Array.isArray(a.code) || a.code.length !== 4) return false;
+        if (!a.code.every(function (x) { return palette(roundLevel(G)).indexOf(x) >= 0; })) return false;
+        if (!LV[roundLevel(G)].repeats && new Set(a.code).size !== 4) return false;
         R.secret = a.code.slice(); return true;
       case 'lock':
         if (G.phase !== 'setcode' || !maker || R.secret.some(function (x) { return !x; })) return false;
@@ -263,7 +301,7 @@
       case 'peg':
         if (G.phase !== 'play' || !b || !myTurn || b.state !== 'guessing' || !okIdx(a.i)) return false;
         c = a.c == null ? null : a.c;
-        if (c !== null && !okColor(c)) return false;
+        if (c !== null && palette(roundLevel(G)).indexOf(c) < 0) return false;
         var prev = b.cur[a.i];
         if (prev === c) return false;
         b.cur[a.i] = c;
@@ -1249,7 +1287,7 @@
     var saved = store.get(LS.guest);
     C.token = (saved && saved.code === code && saved.token) || randToken();
     store.set(LS.guest, { code: code, token: C.token, at: Date.now() });
-    C.ever = false; C.attempt = 0;
+    C.ever = false; C.attempt = 0; C.probing = false;
     render();
     guestOpenPeer();
   }
@@ -1264,14 +1302,28 @@
       if (C.peer !== p) return;
       var t = e && e.type;
       if (t === 'peer-unavailable') {
-        if (!C.ever) guestFail('No game found with code ' + C.code + '. Check the code, and keep the host’s screen open.');
-        else guestRetrySoon();
+        if (C.ever) { guestRetrySoon(); return; }
+        if (C.probing) { C.probing = false; guestFail(noGame()); return; }
+        probeOld(p);
         return;
       }
       if (t === 'browser-incompatible') { guestFail('This browser can’t make direct connections. Use Safari or Chrome.'); return; }
       if (!C.ever) { L.err = 'Can’t reach the matchmaking service. Check the internet connection.'; render(); }
       guestRetrySoon();
     });
+  }
+  function noGame() { return 'No game found with code ' + C.code + '. Check the code, and keep the host’s screen open.'; }
+  // No game under this code: if one is open under the previous version's name, the host's page is out of date.
+  function probeOld(p) {
+    C.probing = true;
+    var c = null;
+    var done = function (old) {
+      if (!C.probing || C.peer !== p) return;
+      C.probing = false; try { if (c) c.close(); } catch (e) {}
+      guestFail(old ? 'That game runs an older version of Codebreaker. Ask the host to reload the page, then join again.' : noGame());
+    };
+    try { c = p.connect(OLD_PREFIX + C.code.toLowerCase(), { reliable: true, serialization: 'json' }); c.on('open', function () { done(true); }); c.on('error', function () {}); } catch (e) { done(false); return; }
+    setTimeout(function () { done(false); }, 5000);
   }
   function guestFail(msg) { guestStop(); L.role = null; L.screen = 'join'; L.conn = 'idle'; L.G = null; L.err = msg; render(); }
   function guestConnect() {
@@ -1284,7 +1336,7 @@
     c.on('open', function () {
       if (C.conn !== c) return;
       clearTimeout(t); C.attempt = 0; C.lastPong = Date.now();
-      c.send({ t: 'hello', token: C.token, v: 3 });
+      c.send({ t: 'hello', token: C.token, v: 4 });
     });
     c.on('data', function (msg) {
       if (C.conn !== c || !msg) return;
@@ -1436,6 +1488,9 @@
     }
     return '<div class="pill" aria-label="Your score" style="flex:none"><span class="peg ' + tok(me()) + '"></span>' + fmt(G.scores[me()]) + '<span class="dim">#' + rankOf(me()) + '</span></div>';
   }
+  function lvBadge(lv) { return '<span class="lvb lv-' + lv + '">' + LV[lv].name + ' ×' + LV[lv].x + '</span>'; }
+  // levels only need a mention when the game uses more than plain Normal
+  function lvShown(G) { return G.rules.pick === 'breaker' || roundLevel(G) !== 'normal'; }
   function roleChip(isMaker) { return isMaker ? '<span class="chip brass"><span class="tx xa xa-santa"></span><span class="ctx">CODEMAKER</span></span>' : '<span class="chip pc"><span class="tx xa xa-elf"></span><span class="ctx">CODEBREAKER</span></span>'; }
   function helpBtn() { return '<button data-a="rules" aria-label="How to play" style="width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.08);font:700 16px Inter,sans-serif;color:var(--ink);flex:none">?</button>'; }
   // ---------- the snowball fight (Christmas style): throw a snowball at another player's screen, or make it snow there ----------
@@ -1517,19 +1572,20 @@
       out += '<div class="ghosts" aria-label="' + R.secret.filter(Boolean).length + ' of 4 pegs placed behind the shield">' + gh + '</div>';
       out += '<div class="plate tape sheen" style="justify-content:center;padding:0 16px"><span class="tag">' + I.lock + nmU(R.maker) + ' <span class="tn">IS HIDING THE CODE</span><span class="th">IS ENCRYPTING</span><span class="tx">IS WRAPPING THE CODE</span></span></div>';
     } else {
-      out += '<div class="plate tape"><div class="q">?</div><div class="q">?</div><div class="q">?</div><div class="q">?</div><span class="tag" style="margin-left:auto;padding:6px 8px" role="img" aria-label="Code hidden behind the shield">' + I.lock + '</span></div>';
+      var lvOn = lvShown(G) && (G.phase === 'setcode' || G.phase === 'play');
+      out += '<div class="plate tape"><div class="q">?</div><div class="q">?</div><div class="q">?</div><div class="q">?</div>' + (lvOn ? '<span class="lvtape">' + lvBadge(roundLevel(G)) + '</span>' : '') + '<span class="tag" style="margin-left:' + (lvOn ? '6px' : 'auto') + ';padding:6px 8px" role="img" aria-label="Code hidden behind the shield">' + I.lock + '</span></div>';
     }
     var marks = !isMaker && bid === myBid() ? hintMarks() : null;
     for (r = G.rules.rows - 1; r >= 0; r--) out += rowHtml(rowModel(b, r), opts, rk, marks, bid === 'team');
     return '<div class="board wood" style="padding-bottom:8px">' + out + '</div>';
   }
   function trayHtml(opts) {
-    var out = '';
-    COLORS.forEach(function (c) {
+    var out = '', cols = palette(roundLevel(L.G));
+    cols.forEach(function (c) {
       var held = opts.held === c, dis = opts.disabled && opts.disabled(c);
       out += '<button class="tp' + (held ? ' held' : '') + '" ' + (opts.action ? 'data-a="' + opts.action + '" data-c="' + c + '"' : 'tabindex="-1"') + (dis ? ' disabled' : '') + ' aria-label="' + (opts.label || 'Pick up') + ' ' + CN[c] + '"' + (opts.action === 'pick' ? ' aria-pressed="' + held + '"' : '') + '><div class="peg ' + c + '"></div><span>' + CN[c] + '</span></button>';
     });
-    return '<div class="traygrid tray' + (opts.dim ? ' dim' : '') + '">' + out + (opts.msg ? '<div class="tmsg">' + opts.msg + '</div>' : '') + '</div>';
+    return '<div class="traygrid tray' + (cols.length > 6 ? ' t8' : '') + (opts.dim ? ' dim' : '') + '">' + out + (opts.msg ? '<div class="tmsg">' + opts.msg + '</div>' : '') + '</div>';
   }
   function qrSvg(text) {
     try {
@@ -1652,7 +1708,7 @@
     var G = L.G, host = L.role === 'host', rounds = G.order.length * G.rules.turns, r = G.rules, multi = G.order.length > 2;
     var seg = function (key, vals, labels) {
       return '<div class="segs">' + vals.map(function (v, i) {
-        var on = G.rules[key] === v;
+        var on = (key === 'level' ? gameLevel(G) : G.rules[key]) === v;
         return '<button class="seg' + (on ? ' on' : '') + '"' + (host ? ' data-a="rule" data-k="' + key + '" data-v="' + v + '"' : ' disabled') + ' aria-pressed="' + on + '">' + (labels ? labels[i] : v) + '</button>';
       }).join('') + '</div>';
     };
@@ -1687,7 +1743,10 @@
       (multi ? line('Codebreakers play on', r.mode === 'team' ? 'One shared board: Codebreakers take turns, one row each, and crack the code together.' : 'Their own board: everyone races to crack the same code.', seg('mode', ['own', 'team'], ['Own boards', 'One shared board'])) : '') +
       (multi && r.mode === 'own' ? line('Round ends', r.finish === 'first' ? 'As soon as one Codebreaker cracks the code. The Codemaker scores only the winner’s guesses.' : 'When every Codebreaker has cracked the code or run out of rows.', seg('finish', ['all', 'first'], ['When all are done', 'First to crack'])) : '') +
       line('Rows to crack the code', '', seg('rows', [8, 10, 12])) +
-      '<div style="display:flex;align-items:center;gap:12px;min-height:44px"><div style="flex:1"><div style="font-size:14px;color:#E4E4E7">Repeat colours in the code</div><div style="font-size:12px;color:var(--dim);margin-top:2px">4 positions · 6 colours</div></div>' + sw('repeats', 'Repeat colours in the code') + '</div>' +
+      (r.pick === 'breaker' ? '' : line('Level', lvText(gameLevel(G)) + ' in the code' + (LV[gameLevel(G)].x > 1 ? ', points ×' + LV[gameLevel(G)].x : '') + '.', seg('level', LEVELS, LEVELS.map(function (l) { return LV[l].name; })))) +
+      '<div style="display:flex;align-items:center;gap:12px;min-height:44px"><div style="flex:1"><div style="font-size:14px;color:#E4E4E7">Codebreakers pick the level</div><div style="font-size:12px;color:var(--dim);margin-top:2px;line-height:1.4">' +
+      (r.pick === 'breaker' ? 'Every round the Codebreaker who is furthest behind picks: Normal, Hard, Expert or Insane, worth ×1, ×2, ×3 or ×4 points. A way to catch up. It comes with “Codebreakers score”.' : 'A chance to catch up: the Codebreaker who is behind picks a harder level for more points. Turning this on sets Scoring to “Codebreakers score”.') + '</div></div>' +
+      '<button class="sw' + (r.pick === 'breaker' ? ' on' : '') + '" role="switch" aria-checked="' + (r.pick === 'breaker') + '" aria-label="Codebreakers pick the level"' + (host ? ' data-a="rule" data-k="pick" data-v="' + (r.pick === 'breaker' ? 'host' : 'breaker') + '"' : ' disabled') + '><i></i></button></div>' +
       line('Score check', r.check === 'each' ? 'A wrong score can’t be handed back, and everyone sees it was corrected. The app only says it’s wrong, not why.' : (r.check === 'reveal' ? 'Mistakes are shown when the code is revealed.' : 'Nothing is checked: the Codemaker is trusted.'), seg('check', ['off', 'reveal', 'each'], ['Off', 'At reveal', 'Every guess'])) +
       (r.check === 'each' ? line('Penalty for a wrong score', 'Taken off the Codemaker for every wrong attempt', seg('penalty', [1, 2, 3], ['1 pt', '2 pts', '3 pts'])) : '') +
       line('Hints per player', 'For the whole game. A hint explains one of your earlier key pegs, e.g. “guess 3, position 2 was right”. It never reveals a colour you haven’t played.', seg('hints', [0, 1, 2, 3, 5], ['Off', '1', '2', '3', '5'])) +
@@ -1712,6 +1771,8 @@
     var next = G.makers[R.n];
     var scoreLine = scoringOf(G) === 'breaker' ? 'Codebreakers score: guess 1 is worth ' + G.rules.rows + ', the last row 1' : (maker === me() ? 'You score' : nm(maker) + ' scores') + ' 1 point for every guess';
     var swapLine = next ? 'Next round ' + (next === me() ? 'you make' : nm(next) + ' makes') + ' the code' : 'Last round: every point counts';
+    var lvLine = R.level ? (lvShown(G) ? 'Level: ' + LV[R.level].name + ' · ' + lvText(R.level) + (LV[R.level].x > 1 ? ' · points ×' + LV[R.level].x : '') : '')
+      : (R.picker ? (R.picker === me() ? 'You pick' : nm(R.picker) + ' picks') + ' the level' : '');
     var mk = esc((P(maker) && P(maker).name) || 'Player');
     var lines = ['<span class="tn">CASE FILE #' + esc(G.code) + '</span><span class="th">&gt; connect ' + esc(G.code.toLowerCase()) + ' ... ok</span><span class="tx">NORTH POLE · GIFT #' + esc(G.code) + '</span>', '<span class="tn">SUSPECT: ' + mk.toUpperCase() + '</span><span class="th">&gt; target: ' + mk.toLowerCase() + '</span><span class="tx">WRAPPED BY: ' + mk.toUpperCase() + '</span>', '<span class="tn">ROUND ' + R.n + ' OF ' + total + '</span><span class="th">&gt; payload ' + R.n + '/' + total + ' armed</span><span class="tx">ROUND ' + R.n + ' OF ' + total + ' · HO HO HO</span>'];
     var boot = '<div class="boot" aria-hidden="true">' + lines.map(function (l, i) { return '<div class="bl" style="animation-delay:' + (0.15 + i * 0.75).toFixed(2) + 's">' + l + '</div>'; }).join('') + '</div>';
@@ -1721,8 +1782,32 @@
       '<div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:16px;position:relative;z-index:1">' +
       '<div style="text-align:center;animation:rise .5s ease 3.25s both"><div style="font:700 13px Inter,sans-serif;letter-spacing:.2em;color:var(--gold)">ROUND ' + R.n + ' OF ' + total + '</div><div class="disp" style="font-size:44px;font-weight:800;line-height:1.05;margin-top:10px"><span class="tnh">' + title + '</span><span class="tx">' + xtitle + '</span></div></div>' +
       makerCard + brCard +
-      '<div style="display:flex;flex-direction:column;align-items:center;gap:6px;font-size:14px;color:var(--mut);text-align:center;animation:rise .5s ease 4.05s both"><div style="color:#E4E4E7">' + scoreLine + '</div><div style="display:flex;align-items:center;gap:8px"><span style="color:var(--gold);display:flex">' + I.swap + '</span>' + swapLine + '</div></div></div>' +
+      '<div style="display:flex;flex-direction:column;align-items:center;gap:6px;font-size:14px;color:var(--mut);text-align:center;animation:rise .5s ease 4.05s both"><div style="color:#E4E4E7">' + scoreLine + '</div>' + (lvLine ? '<div style="color:var(--gold2)">' + lvLine + '</div>' : '') + '<div style="display:flex;align-items:center;gap:8px"><span style="color:var(--gold);display:flex">' + I.swap + '</span>' + swapLine + '</div></div></div>' +
       '<div style="animation:rise .5s ease 4.3s both;position:relative;z-index:1"><button class="btn btn-p" data-a="introDone">To the board</button></div></div>';
+  }
+  // The Codebreaker who is furthest behind picks the level; everyone else watches the choices.
+  function scrLevel() {
+    var G = L.G, R = G.round, pk = R.picker, mine = pk === me(), off = !!(P(pk) && !P(pk).connected);
+    var canPick = mine || (L.role === 'host' && off), sel = canPick && LV[L.lvSel] ? L.lvSel : null;
+    var behind = mine && G.order.some(function (p) { return (G.scores[p] || 0) > (G.scores[me()] || 0); });
+    var used = Math.min(5, G.rules.rows), base = G.rules.rows - used + 1;
+    var cards = LEVELS.map(function (lv) {
+      var l = LV[lv], on = sel === lv;
+      return '<button class="lvcard lv-' + lv + (on ? ' on' : '') + '"' + (canPick ? ' data-a="lvSel" data-v="' + lv + '" aria-pressed="' + on + '"' : ' tabindex="-1"') + '>' +
+        '<span class="lvtop"><span class="disp lvname">' + l.name + '</span><span class="lvx">×' + l.x + '</span></span>' +
+        '<span class="lvsub">' + lvText(lv) + '</span>' +
+        '<span class="lvpegs">' + palette(lv).map(function (c) { return '<span class="peg ' + c + '"></span>'; }).join('') + '</span>' +
+        '<span class="lvpts">Cracked on guess ' + used + ': ' + pts(base * l.x) + '</span></button>';
+    }).join('');
+    var title = mine ? 'Pick the level' : nm(pk) + ' picks the level';
+    var sub = mine ? (behind ? 'You’re behind, so you choose. ' : 'You choose this round. ') + 'A harder code is worth more points when you crack it.'
+      : (off ? nm(pk) + ' is offline. ' + (L.role === 'host' ? 'You can pick for them.' : nm('host') + ' can pick for them.') : 'Every round the Codebreaker who is furthest behind picks. A harder code is worth more points.');
+    var bottom = canPick ? '<button class="btn btn-p" data-a="lvPick"' + (sel ? '' : ' disabled') + '>' + (sel ? 'Play ' + LV[sel].name + ' ×' + LV[sel].x : 'Choose a level') + '</button>'
+      : '<div style="text-align:center;font-size:14px;color:var(--mut)">Waiting for ' + nm(pk) + ' ' + dots + '</div>';
+    return '<div class="scr" data-k="level' + gk() + '">' + gameHdr('Round ' + R.n + '/' + totalRounds() + ' ' + roleChip(R.maker === me())) + connBanner() +
+      '<div><h1 class="disp t">' + title + '</h1><p class="sub">' + sub + '</p></div>' +
+      '<div class="lvgrid' + (canPick ? '' : ' ro') + '">' + cards + '</div>' +
+      '<div class="bottom" style="flex-direction:column">' + bottom + '</div></div>';
   }
   function scrMakerSet() {
     var G = L.G, R = G.round, next = R.secret.indexOf(null), cnt = R.secret.filter(Boolean).length, brs = crackers();
@@ -1732,12 +1817,12 @@
       slots += '<button class="hole" data-a="unsecret" data-i="' + i + '" aria-label="' + (c ? CN[c] + ' in position ' + (i + 1) + ', tap to remove' : 'Position ' + (i + 1) + ', empty') + '" style="width:62px;height:62px' + (i === next ? ';box-shadow:inset 0 2px 4px rgba(0,0,0,.85),0 0 0 2px rgba(var(--goldrgb),.85)' : '') + '">' + (c ? pegEl(c, gk() + ':s' + i + ':' + c) : '') + '</button>';
       labels += '<div style="width:62px;text-align:center;font:600 11px Inter,sans-serif;color:var(--wink);opacity:.75">' + (i + 1) + '</div>';
     }
-    var used = function (c) { return !G.rules.repeats && R.secret.indexOf(c) >= 0; };
+    var lv = roundLevel(G), used = function (c) { return !LV[lv].repeats && R.secret.indexOf(c) >= 0; };
     return '<div class="scr" data-k="makerset' + gk() + '">' + gameHdr('Round ' + R.n + '/' + totalRounds() + ' ' + roleChip(true)) + connBanner() +
       '<div><h1 class="disp t">Set your secret code</h1><p class="sub">Tap a colour to drop it into the next position. Tap a placed peg to take it back out.</p></div>' +
       '<div class="wood" style="border-radius:24px;padding:0 0 18px;overflow:hidden"><div class="tape" style="height:46px;display:flex;align-items:center;justify-content:center"><span class="tag">' + I.eyeoff + '<span class="tn">CLASSIFIED · BEHIND THE SHIELD</span><span class="th">ENCRYPTED · BEHIND THE FIREWALL</span><span class="tx">GIFT-WRAPPED · NO PEEKING</span></span></div>' +
       '<div style="display:flex;justify-content:center;gap:16px;padding:20px 0 6px">' + slots + '</div><div style="display:flex;justify-content:center;gap:16px">' + labels + '</div></div>' +
-      '<div style="display:flex;flex-direction:column;gap:10px"><div style="display:flex;justify-content:space-between;align-items:baseline"><div class="lab">PEGS</div><div style="font-size:12px;color:var(--dim)">' + (G.rules.repeats ? 'Repeat colours allowed' : 'Each colour once') + '</div></div>' +
+      '<div style="display:flex;flex-direction:column;gap:10px"><div style="display:flex;justify-content:space-between;align-items:baseline"><div class="lab">PEGS</div><div style="font-size:12px;color:var(--dim);display:flex;align-items:center;gap:6px">' + lvBadge(lv) + (LV[lv].repeats ? 'Repeat colours allowed' : 'Each colour once') + '</div></div>' +
       trayHtml({ action: 'secret', label: 'Drop', disabled: function (c) { return used(c) || next < 0; } }) + '</div>' +
       '<div class="card"><div style="display:flex">' + brs.map(function (p, i) { return '<div class="peg ' + tok(p) + '" style="width:24px;height:24px;' + (i ? 'margin-left:-8px;' : '') + '"></div>'; }).join('') + '</div><div style="flex:1;font-size:14px;line-height:1.4;color:#D4D4D8">' + (brs.length === 1 ? nm(brs[0]) + ' sees' : brs.length + ' Codebreakers see') + ' pegs go in behind the shield, never their colours.</div><div style="font:700 14px Inter,sans-serif;color:var(--gold)">' + cnt + '/4</div></div>' +
       '<div class="bottom"><button class="btn btn-g" data-a="randomSecret" style="width:120px;flex:none">' + I.dice + 'Random</button>' +
@@ -1746,7 +1831,7 @@
   function scrBreakerWaitCode() {
     var G = L.G, R = G.round, bid = myBid();
     return '<div class="scr" data-k="bwait' + gk() + '">' + gameHdr('Round ' + R.n + '/' + totalRounds() + ' ' + roleChip(false)) + connBanner() +
-      boardHtml(R.boards[bid], bid, {}) + trayHtml({ dim: true, msg: 'Waiting for the shield ' + dots }) + '</div>';
+      boardHtml(R.boards[bid], bid, {}) + trayHtml({ dim: true, msg: (lvShown(G) ? lvBadge(roundLevel(G)) : '') + 'Waiting for the shield ' + dots }) + '</div>';
   }
   function othersStrip() {
     var G = L.G, R = G.round;
@@ -1775,9 +1860,9 @@
   }
   // What the next guess is worth, in the words of the game's scoring.
   function stakeText(k) {
-    var G = L.G, R = G.round;
-    if (scoringOf(G) === 'breaker') return 'Crack it on this guess: +' + (G.rules.rows - k + 1) + (R.mode === 'team' ? ' each' : '');
-    return 'Every guess is +1 for ' + (R.maker === me() ? 'you' : nm(R.maker));
+    var G = L.G, R = G.round, x = LV[roundLevel(G)].x;
+    if (scoringOf(G) === 'breaker') return 'Crack it on this guess: +' + (G.rules.rows - k + 1) * x + (R.mode === 'team' ? ' each' : '');
+    return 'Every guess is +' + x + ' for ' + (R.maker === me() ? 'you' : nm(R.maker));
   }
   function scrBreakerGuess() {
     var G = L.G, R = G.round, bid = myBid(), b = R.boards[bid], full = b.cur.every(Boolean), k = b.guesses.length + 1;
@@ -1909,10 +1994,10 @@
         : wrong.map(function (p) { var w = res.results[p].wrong; return '<div class="banner warn">' + I.warn + '<div class="grow">Score check: ' + (ids.length > 1 ? boardName(p) + '’s row' : 'row') + (w.length > 1 ? 's ' : ' ') + w.join(', ').replace(/, (\d+)$/, ' and $1') + (w.length > 1 ? ' were' : ' was') + ' scored wrong</div></div>'; }).join('');
     }
     var penLine = res.penalty ? '<div class="banner warn">' + I.warn + '<div class="grow">' + (maker === me() ? 'You' : nm(maker)) + ' corrected wrong scores this round (' + fmt(-res.penalty) + ')</div></div>' : '';
-    var net = res.makerPts - (res.penalty || 0);
+    var net = res.makerPts - (res.penalty || 0), rlv = LV[res.level] ? res.level : roundLevel(G), x = LV[rlv].x, xtag = lvShown(G) ? ' (' + LV[rlv].name + ' ×' + x + ')' : '';
     var anyCracked = ids.some(function (p) { return res.results[p].cracked; });
-    var makerCard = '<div class="card" style="border-radius:18px;padding:14px 16px"><div class="peg ' + tok(maker) + '" style="width:32px;height:32px"></div><div style="flex:1"><div style="font-size:16px;font-weight:700">' + (maker === me() ? 'You earn ' : nm(maker) + ' earns ') + pts(net) + '</div><div style="font-size:13px;color:var(--mut);margin-top:2px">' + (res.firstWin ? 'One per guess the winner needed' : 'One per guess used, +1 for each board that never cracked it') + (res.penalty ? ', ' + fmt(-res.penalty) + ' for wrong scores' : '') + '</div></div><div class="brass disp num" style="width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;animation:badge .5s cubic-bezier(.3,.7,.4,1.3) 2.4s both">' + (net >= 0 ? '+' : '') + fmt(net) + '</div></div>';
-    var breakerCard = '<div class="card" style="border-radius:18px;padding:14px 16px"><div class="peg ' + tok(maker) + '" style="width:32px;height:32px"></div><div style="flex:1"><div style="font-size:16px;font-weight:700">Codebreakers score</div><div style="font-size:13px;color:var(--mut);margin-top:2px">Cracked on guess 1 = ' + pts(G.rules.rows) + ', on the last row 1, not cracked 0. ' + (maker === me() ? 'You' : nm(maker)) + ' scored nothing' + (res.penalty ? ' and lost ' + pts(res.penalty) + ' for wrong scores' : '') + '.</div></div></div>';
+    var makerCard = '<div class="card" style="border-radius:18px;padding:14px 16px"><div class="peg ' + tok(maker) + '" style="width:32px;height:32px"></div><div style="flex:1"><div style="font-size:16px;font-weight:700">' + (maker === me() ? 'You earn ' : nm(maker) + ' earns ') + pts(net) + '</div><div style="font-size:13px;color:var(--mut);margin-top:2px">' + (res.firstWin ? (x > 1 ? x + ' per guess the winner needed' : 'One per guess the winner needed') : (x > 1 ? x + ' per guess used, +' + x + ' for each board that never cracked it' : 'One per guess used, +1 for each board that never cracked it')) + xtag + (res.penalty ? ', ' + fmt(-res.penalty) + ' for wrong scores' : '') + '</div></div><div class="brass disp num" style="width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;animation:badge .5s cubic-bezier(.3,.7,.4,1.3) 2.4s both">' + (net >= 0 ? '+' : '') + fmt(net) + '</div></div>';
+    var breakerCard = '<div class="card" style="border-radius:18px;padding:14px 16px"><div class="peg ' + tok(maker) + '" style="width:32px;height:32px"></div><div style="flex:1"><div style="font-size:16px;font-weight:700">Codebreakers score</div><div style="font-size:13px;color:var(--mut);margin-top:2px">Cracked on guess 1 = ' + pts(G.rules.rows * x) + ', on the last row ' + x + ', not cracked 0' + xtag + '. ' + (maker === me() ? 'You' : nm(maker)) + ' scored nothing' + (res.penalty ? ' and lost ' + pts(res.penalty) + ' for wrong scores' : '') + '.</div></div></div>';
     var stamp = '<div class="stamp' + (anyCracked ? '' : ' gold') + '" style="position:relative;display:inline-block;margin-top:12px;font-size:26px;animation-delay:2.1s">' + (anyCracked ? '<span class="tn">Cracked</span><span class="th">Access granted</span><span class="tx">Unwrapped!</span>' : '<span class="tn">Unbroken</span><span class="th">Access denied</span><span class="tx">Still wrapped</span>') + '</div>';
     var fx = '<div class="fx fx-flash" style="animation-delay:1.3s"></div><div class="fx fx-alarm' + (anyCracked ? '' : ' deny') + '"></div><div class="fx fx-edge' + (anyCracked ? '' : ' deny') + '"></div>';
     return '<div class="scr shake" data-k="reveal' + gk() + '" style="gap:14px">' + fx +
@@ -1970,7 +2055,7 @@
       var bk = h.scoring === 'breaker';
       var parts = Object.keys(h.results).map(function (id) { var x = h.results[id]; return esc(id === me() ? 'You' : x.name) + ' ' + (x.cracked ? x.used + (bk ? ' (+' + x.pts + ')' : '') : '✗'); }).join(' · ');
       var net = h.makerPts - (h.penalty || 0);
-      return '<div style="display:flex;align-items:center;gap:12px;min-height:52px;' + (i < G.history.length - 1 ? 'border-bottom:1px solid rgba(255,255,255,.06)' : '') + '"><div class="disp num" style="width:22px;font-size:16px;font-weight:800;color:var(--gold2)">' + h.n + '</div><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600">' + (h.maker === me() ? 'You' : esc(h.makerName)) + ' hid the code</div><div style="font-size:12px;color:var(--mut);margin-top:2px">' + parts + (h.penalty ? ' · ' + fmt(-h.penalty) + ' wrong scores' : '') + '</div></div><div style="font:700 14px Inter,sans-serif">' + (bk && !net ? '' : (net >= 0 ? '+' : '') + fmt(net)) + '</div></div>';
+      return '<div style="display:flex;align-items:center;gap:12px;min-height:52px;' + (i < G.history.length - 1 ? 'border-bottom:1px solid rgba(255,255,255,.06)' : '') + '"><div class="disp num" style="width:22px;font-size:16px;font-weight:800;color:var(--gold2)">' + h.n + '</div><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600">' + (h.maker === me() ? 'You' : esc(h.makerName)) + ' hid the code' + (h.level && (h.level !== 'normal' || G.rules.pick === 'breaker') ? ' · ' + LV[h.level].name + ' ×' + LV[h.level].x : '') + '</div><div style="font-size:12px;color:var(--mut);margin-top:2px">' + parts + (h.penalty ? ' · ' + fmt(-h.penalty) + ' wrong scores' : '') + '</div></div><div style="font:700 14px Inter,sans-serif">' + (bk && !net ? '' : (net >= 0 ? '+' : '') + fmt(net)) + '</div></div>';
     }).join('');
     var hostBtns = L.role === 'host' ? '<button class="btn btn-p" data-a="rematch">Play again</button>' : '<div style="text-align:center;font-size:14px;color:var(--mut)">' + nm('host') + ' can start a new game</div>';
     return '<div class="scr" data-k="final' + G.game + '" style="gap:16px">' + '<div class="fx fx-flash" style="animation-delay:.25s"></div><div class="fx fx-flash" style="animation-delay:.9s"></div><div class="fx fx-spot"></div>' + '<div class="xdecor" aria-hidden="true"><div class="wsleigh">' + SLEIGH + '</div><div class="xground"></div></div>' +
@@ -2034,6 +2119,7 @@
         '<li>The Codemaker places one key peg per match (the Codebreakers only see them when the board is handed back, gold first, so the order gives nothing away): <b>gold</b> = right colour in the right position, <b>white</b> = right colour in the wrong position. The order of key pegs doesn’t matter.</li>' +
         '<li>Example:' + SCORE_EXAMPLE + '</li>' +
         '<li>Four gold pegs means the code is cracked. Scoring is a setting.' + (G && G.rules && G.rules.scoring === 'breaker' ? ' <b>This game: Codebreakers score.</b>' : (G && G.rules ? ' <b>This game: the Codemaker scores.</b>' : '')) + '<br><b>Codemaker scores</b> (the original board game): 1 point per guess used on every board, plus 1 for each board that never cracks it.<br><b>Codebreakers score</b>: crack it in fewer guesses for more points. With 10 rows, guess 1 is worth 10, the last row 1, not cracked 0.</li>' +
+        '<li>Levels: <b>Normal</b> (6 colours, each colour once in the code), <b>Hard</b> (6 colours, repeats allowed), <b>Expert</b> (8 colours, each once) and <b>Insane</b> (8 colours, repeats allowed). A harder level multiplies the points: ×1, ×2, ×3, ×4. If the Codebreakers pick the level, the one who is furthest behind picks it every round, before the code is made.' + (G && G.round && (G.phase === 'setcode' || G.phase === 'play') ? ' <b>This round: ' + LV[roundLevel(G)].name + '.</b>' : '') + '</li>' +
         '<li>With 3 or more players, Codebreakers either race on their own boards or share one board and take turns, one row each.</li>' +
         '<li>If the game uses hints, a Codebreaker can ask which peg one of their key pegs is about. It costs points, and it never reveals a colour you haven’t played.</li>' +
         '<li>With “Score check: every guess”, a wrong score is refused and costs the Codemaker points. Everyone sees it was corrected.</li>' +
@@ -2076,6 +2162,9 @@
     switch (G.phase) {
       case 'lobby': return (L.role === 'host' && G.order.length === 1) ? scrHostWait() : scrLobby();
       case 'sides': return scrSides();
+      case 'level':
+        if (L.introSeen !== gk()) return scrIntro();
+        return scrLevel();
       case 'setcode':
         if (L.introSeen !== gk()) return scrIntro();
         return R.maker === me() ? scrMakerSet() : scrBreakerWaitCode();
@@ -2159,7 +2248,7 @@
   }
   window.addEventListener('resize', function () { render(); });
   function kind(k) { return (/^[a-z]+/.exec(k) || [''])[0]; }
-  var SCENES = { intro: 'quiet', reveal: 'quiet', makerset: 'game', bwait: 'game', bguess: 'game', tteam: 'game', bscore: 'game', bdone: 'game', mwatch: 'game', mscore: 'game' };
+  var SCENES = { level: 'game', intro: 'quiet', reveal: 'quiet', makerset: 'game', bwait: 'game', bguess: 'game', tteam: 'game', bscore: 'game', bdone: 'game', mwatch: 'game', mscore: 'game' };
   function cues(prev, cur) {
     SFX.scene(SCENES[kind(cur)] || 'menu');
     if (prev === cur) {
@@ -2239,7 +2328,9 @@
     toLobby: function () { act({ type: 'toLobby' }); },
     firstMaker: function (d) { act({ type: 'firstMaker', p: d.p }); },
     toss: function () { var o = L.G.order; act({ type: 'firstMaker', p: o[randInt(o.length)] }); toast('Picked at random'); },
-    rule: function (d) { var a = { type: 'rules' }; a[d.k] = ['check', 'mode', 'finish', 'style', 'scoring'].indexOf(d.k) >= 0 ? d.v : +d.v; act(a); },
+    rule: function (d) { var a = { type: 'rules' }; a[d.k] = ['check', 'mode', 'finish', 'style', 'scoring', 'level', 'pick'].indexOf(d.k) >= 0 ? d.v : +d.v; act(a); },
+    lvSel: function (d) { if (LV[d.v]) { L.lvSel = d.v; render(); } },
+    lvPick: function () { var lv = L.lvSel; if (LV[lv]) { L.lvSel = null; act({ type: 'level', lv: lv }); } },
     toggle: function (d) { var a = { type: 'rules' }; a[d.k] = !L.G.rules[d.k]; act(a); },
     agree: function (d) { act({ type: 'agree', on: d.on === '1' }); },
     start: function () { act({ type: 'start' }); },
@@ -2248,8 +2339,8 @@
     secret: function (d) { var i = L.G.round.secret.indexOf(null); if (i >= 0) { buzz(); act({ type: 'secret', i: i, c: d.c }); } },
     unsecret: function (d) { var i = +d.i; if (L.G.round.secret[i]) act({ type: 'secret', i: i, c: null }); },
     randomSecret: function () {
-      var pool = COLORS.slice(), code = [];
-      for (var i = 0; i < 4; i++) code.push(L.G.rules.repeats ? COLORS[randInt(6)] : pool.splice(randInt(pool.length), 1)[0]);
+      var lv = roundLevel(L.G), pool = palette(lv).slice(), code = [];
+      for (var i = 0; i < 4; i++) code.push(LV[lv].repeats ? pool[randInt(pool.length)] : pool.splice(randInt(pool.length), 1)[0]);
       act({ type: 'secretAll', code: code });
     },
     lock: function () { act({ type: 'lock' }); },
@@ -2274,7 +2365,7 @@
   };
   // Sounds for taps; pegs, key pegs and screen changes get theirs from cues().
   var TAPS = { host: 'tap', resume: 'tap', rejoin: 'tap', gojoin: 'tap', home: 'tap', join: 'tap', cancelJoin: 'tap', rules: 'tap', invite: 'tap', closeSheet: 'tap', tipOk: 'tap', tipsOff: 'tap', tipsOn: 'tap',
-    localStyle: 'tap', fxMenu: 'tap', fxWho: 'pick', token: 'pick', ready: 'tap', unready: 'tap', toSides: 'tap', toLobby: 'tap', firstMaker: 'tap', toss: 'shuffle', rule: 'tap', toggle: 'tap', agree: 'tap', start: 'tap',
+    localStyle: 'tap', fxMenu: 'tap', fxWho: 'pick', lvSel: 'pick', lvPick: 'tap', token: 'pick', ready: 'tap', unready: 'tap', toSides: 'tap', toLobby: 'tap', firstMaker: 'tap', toss: 'shuffle', rule: 'tap', toggle: 'tap', agree: 'tap', start: 'tap',
     introDone: 'tap', unsecret: 'lift', randomSecret: 'shuffle', pick: 'pick', clearRow: 'lift', handOver: 'whoosh', hintMenu: 'tap', watch: 'tap', unkey: 'lift', clearKeys: 'lift',
     handBack: 'whoosh', revealDone: 'tap', nextReady: 'tap', rematch: 'shuffle', leave: 'tap', copy: 'tap', share: 'tap' };
   function focusCode() { setTimeout(function () { var el = document.getElementById('code-in'); if (el) { try { el.focus(); } catch (e) {} } }, 50); }
