@@ -828,7 +828,7 @@
     function snowball() {
       var left = Math.random() < 0.5, w = window.innerWidth, h = window.innerHeight;
       var ex = left ? w * 0.12 : w * 0.88, ey = h - 60, tx = rnd(w * 0.24, w * 0.76), ty = rnd(h * 0.22, h * 0.58);
-      add('<span>🧝</span>', 'xf-thrower ' + (left ? 'l' : 'r'), 2100);
+      add('<span class="xa xa-elf"></span>', 'xf-thrower ' + (left ? 'l' : 'r'), 2100);
       SFX.play('toss', 0.5);
       setTimeout(function () {
         var b = add('', 'xf-ball', 700);
@@ -848,20 +848,20 @@
     // Santa's head slides in and says it out loud
     function santa(text, side) {
       side = side || pick(['l', 'r', 'b']); text = text || pick(LINES);
-      add('<div class="xf-face">🎅</div><div class="xf-bubble">' + esc(text) + '</div>', 'xf-santa ' + side, 4300);
+      add('<div class="xf-face" role="img" aria-label="Santa"></div><div class="xf-bubble">' + esc(text) + '</div>', 'xf-santa ' + side, 4300);
       var d = SFX.voice(text);
       SFX.duck(d ? d + 0.8 : 3.2); SFX.play('hohoho', 0.15);
     }
     function parade(kind) {
       var elves = kind === 'elves', top = !elves && Math.random() < 0.5;
-      var html = elves ? '<span>🧝</span><span>🎁</span><span>🧝</span><span>🎁</span><span>🧝</span><span>🎄</span>'
-        : '<span>🦌</span><span>🦌</span><span>🦌</span><span class="sled">🛷<b>🎅</b></span><span class="trail">✨</span>';
+      var html = elves ? '<span class="xa-band xa-elfband"></span>'
+        : '<span class="xa-band xa-deerband"></span>';
       add(html, 'xf-parade ' + (elves ? 'elves' : 'deer') + (top ? ' top' : ''), 6600);
       SFX.play(elves ? 'march' : 'parade');
     }
     function presents(n) {
       for (var i = 0; i < (n || 24); i++) {
-        add(pick(['🎁', '🎁', '🎁', '⭐', '❄️', '🧸', '🍪', '🔔', '🎄', '⛄']), 'xf-rain', 4600,
+        add(pick(['<i class="xa xa-gift"></i>', '<i class="xa xa-gift"></i>', '<i class="xa xa-gift"></i>', '<i class="xa xa-star"></i>']), 'xf-rain', 4600,
           'left:' + rnd(0, 94).toFixed(1) + '%;animation-delay:' + rnd(0, 1.6).toFixed(2) + 's;animation-duration:' + rnd(2.2, 3.4).toFixed(2) + 's;font-size:' + rnd(24, 44).toFixed(0) + 'px;--r:' + rnd(-360, 360).toFixed(0) + 'deg');
       }
     }
@@ -870,7 +870,7 @@
       var side = pick(['l', 'r']);
       add('<div class="xf-pk">' + ch + '</div>' + (text ? '<div class="xf-bubble sm">' + esc(text) + '</div>' : ''), 'xf-peek ' + side, 3100);
     }
-    function dash() { if (!on()) return; add('<span>🦌</span><span class="gift">🎁</span>', 'xf-dash', 1400, 'top:' + rnd(28, 62).toFixed(0) + '%'); SFX.play('dash'); }
+    function dash() { if (!on()) return; add('<span class="xa xa-deer"></span><span class="gift xa xa-gift"></span>', 'xf-dash', 1400, 'top:' + rnd(28, 62).toFixed(0) + '%'); SFX.play('dash'); }
     // big six-armed snowflakes drifting in front of everything
     function crystals() {
       if (document.getElementById('xcrys')) return;
@@ -903,11 +903,11 @@
       if (reduced) return;
       var w = window.innerWidth, h = window.innerHeight;
       if (b === 'intro') setTimeout(function () { santa(pick(['Ho ho ho! Let’s play!', 'Ho ho ho! Who’s been good?']), 'r'); }, 3300);
-      else if ((a === 'makerset' || a === 'bwait' || a === 'intro') && (b === 'bguess' || b === 'mwatch' || b === 'tteam')) burst(w / 2, h * 0.3, ['✨', '❄️', '🎀'], 12, 200, 1300);
+      else if ((a === 'makerset' || a === 'bwait' || a === 'intro') && (b === 'bguess' || b === 'mwatch' || b === 'tteam')) burst(w / 2, h * 0.3, ['✦', '✧', '❅'], 12, 200, 1300);
       else if (b === 'reveal' && R && R.result) {
         var ok = Object.keys(R.result.results).some(function (id) { return R.result.results[id].cracked; });
         if (ok) {
-          setTimeout(function () { presents(26); burst(w / 2, h * 0.22, ['🎁', '✨', '⭐', '❄️'], 18, 260, 1500); }, 1400);
+          setTimeout(function () { presents(26); burst(w / 2, h * 0.22, ['★', '✦', '✧', '❅'], 18, 260, 1500); }, 1400);
           setTimeout(function () { santa('Ho ho ho! Unwrapped!', 'b'); }, 2600);
         } else setTimeout(snowball, 1600);
       } else if (b === 'bdone' && R) {
@@ -919,14 +919,14 @@
         setTimeout(function () { parade('deer'); }, 1800);
         setTimeout(function () { santa('Ho ho ho! Merry Christmas!', 'b'); }, 2600);
       } else if (b === 'between') setTimeout(function () { parade('elves'); }, 900);
-      else if (b === 'lobby' && a === 'hostwait') peek('🧝', 'A new elf!');
+      else if (b === 'lobby' && a === 'hostwait') peek('<i class="xa xa-elf"></i>', 'A new elf!');
     }
     document.addEventListener('pointerdown', function (e) { if (on() && !reduced) burst(e.clientX, e.clientY, null, 7, 60, 650); }, { passive: true });
     // ?xmasdemo shows each visitor on demand (window.cbXmas); ?xmasdemo=loop plays them one after another
     if (/[?&]xmasdemo/.test(location.search)) {
       window.cbXmas = { santa: santa, snowball: snowball, parade: parade, presents: presents, gust: gust, peek: peek, dash: dash };
       if (/[?&]xmasdemo=loop/.test(location.search)) {
-        var demo = [function () { santa('Ho ho ho! Merry Christmas!', 'r'); }, snowball, function () { parade('deer'); }, function () { parade('elves'); }, gust, function () { presents(24); }, function () { peek('🦌', 'Rudolph says hi!'); }, function () { santa('Ho ho ho!', 'l'); }, snowball], di = 0;
+        var demo = [function () { santa('Ho ho ho! Merry Christmas!', 'r'); }, snowball, function () { parade('deer'); }, function () { parade('elves'); }, gust, function () { presents(24); }, function () { peek('<i class="xa xa-deer"></i>', 'Rudolph says hi!'); }, function () { santa('Ho ho ho!', 'l'); }, snowball], di = 0;
         setInterval(function () { if (!document.getElementById('splash') && on()) { crystals(); demo[di++ % demo.length](); } }, 5000);
       }
     }
@@ -1239,7 +1239,7 @@
     }
     return '<div class="pill" aria-label="Your score" style="flex:none"><span class="peg ' + tok(me()) + '"></span>' + fmt(G.scores[me()]) + '<span class="dim">#' + rankOf(me()) + '</span></div>';
   }
-  function roleChip(isMaker) { return isMaker ? '<span class="chip brass"><span class="tx">🎅</span>CODEMAKER</span>' : '<span class="chip pc"><span class="tx">🧝</span>CODEBREAKER</span>'; }
+  function roleChip(isMaker) { return isMaker ? '<span class="chip brass"><span class="tx xa xa-santa"></span>CODEMAKER</span>' : '<span class="chip pc"><span class="tx xa xa-elf"></span>CODEBREAKER</span>'; }
   function helpBtn() { return '<button data-a="rules" aria-label="How to play" style="width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.08);font:700 16px Inter,sans-serif;color:var(--ink);flex:none">?</button>'; }
   function gameHdr(left) { return '<div class="hdr"><div class="hl" style="white-space:nowrap;font-size:12px;gap:6px">' + left + '</div><div style="display:flex;align-items:center;gap:8px">' + scorePill() + helpBtn() + '</div></div>'; }
   function connBanner() {
@@ -1363,14 +1363,14 @@
     if (fresh(savedHost)) resume += '<button class="btn btn-g" data-a="resume">Resume game ' + esc(savedHost.code) + '</button>';
     if (fresh(savedGuest)) resume += '<button class="btn btn-g" data-a="rejoin">Rejoin game ' + esc(savedGuest.code) + '</button>';
     var logo = ['ruby', 'amber', 'jade', 'cobalt'].map(function (c, i) { return '<div class="hole" style="width:54px;height:54px"><div class="peg ' + c + ' drop" style="width:44px;height:44px;animation-delay:' + (0.15 + i * 0.2) + 's"></div></div>'; }).join('');
-    return '<div class="scr" data-k="welcome"><div class="wrain" aria-hidden="true"></div><div class="grid3d" aria-hidden="true"><i></i></div>' + '<div class="xdecor" aria-hidden="true"><div class="wsleigh">' + SLEIGH + '</div><div class="xground"><span class="xe tree">🎄</span><span class="xe gift">🎁</span><span class="xe elf">🧝</span><span class="xe snowman">⛄</span></div></div>' +
+    return '<div class="scr" data-k="welcome"><div class="wrain" aria-hidden="true"></div><div class="grid3d" aria-hidden="true"><i></i></div>' + '<div class="xdecor" aria-hidden="true"><div class="wsleigh">' + SLEIGH + '</div><div class="xground"></div></div>' +
       '<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding-top:16px">' +
       '<div class="wood logo3d" style="border-radius:26px;padding:20px 22px;display:flex;gap:14px" aria-hidden="true">' + logo + '</div>' +
       '<div style="text-align:center;animation:rise .6s ease 1s both"><h1 class="disp title-glow" style="margin:0;font-size:76px;line-height:.9">CODEBREAKER</h1>' +
       '<p class="typed"><span class="tn">Crack the code. Trust no one.</span><span class="th">&gt; breach the code</span><span class="tx">Guess what’s in the present.</span></p><p style="margin:10px 0 0;color:var(--mut);font-size:15px;line-height:1.5">A code-cracking game for 2 to 6 phones.<br>One hides the secret. The others crack it.</p></div>' +
       '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%;animation:rise .6s ease 1.25s both">' +
       ['Hide a code of 4 pegs', 'Crack it before the rows run out', 'Take turns hiding'].map(function (s, i) {
-        return '<div style="padding:14px 8px;border-radius:16px;background:rgba(255,255,255,.05);text-align:center"><div class="disp" style="font-size:22px;font-weight:800;color:var(--gold)"><span class="tnh">' + (i + 1) + '</span><span class="tx">' + ['🎅', '🧝', '🎁'][i] + '</span></div><div style="margin-top:6px;font-size:13px;line-height:1.35;color:#D4D4D8">' + s + '</div></div>';
+        return '<div style="padding:14px 8px;border-radius:16px;background:rgba(255,255,255,.05);text-align:center"><div class="disp" style="font-size:22px;font-weight:800;color:var(--gold)"><span class="tnh">' + (i + 1) + '</span><span class="tx">' + ['<i class="xa xa-santa" style="font-size:40px"></i>', '<i class="xa xa-elf" style="font-size:40px"></i>', '<i class="xa xa-gift" style="font-size:32px"></i>'][i] + '</span></div><div style="margin-top:6px;font-size:13px;line-height:1.35;color:#D4D4D8">' + s + '</div></div>';
       }).join('') + '</div></div>' +
       '<div style="display:flex;flex-direction:column;gap:12px;animation:rise .6s ease 1.5s both">' + resume +
       '<button class="btn btn-p" data-a="host">Host a game</button><button class="btn btn-g" data-a="gojoin">Join a game</button>' +
@@ -1493,9 +1493,9 @@
     ['🎁', '⭐', '❄️', '🦌', '⛄', '🎄', '🧝', '🔔', '🎁', '🍪'].forEach(function (ch, j) {
       rain += '<div class="rain xrain" style="left:' + ((j * 41 + 9) % 90) + '%;font-size:' + (26 + (j % 3) * 8) + 'px;animation-delay:' + (((j * 29) % 22) / 10) + 's;--r:' + ((j % 2 ? 1 : -1) * (90 + j * 30)) + 'deg">' + ch + '</div>';
     });
-    var makerCard = '<div class="wood" style="border-radius:20px;padding:16px;display:flex;align-items:center;gap:14px;animation:inL .55s cubic-bezier(.2,.8,.3,1.2) 3.6s both"><div style="position:relative;flex:none"><div class="peg ' + tok(maker) + '" style="width:44px;height:44px"></div><span class="tx xbadge">🎅</span></div><div style="flex:1;min-width:0"><div style="font-size:18px;font-weight:700">' + who(maker) + '</div><div style="font-size:14px;color:var(--wink);margin-top:2px"><span class="tnh">Hide' + (maker === me() ? '' : 's') + ' the code</span><span class="tx">Wrap' + (maker === me() ? '' : 's') + ' the present</span></div></div>' + roleChip(true) + '</div>';
+    var makerCard = '<div class="wood" style="border-radius:20px;padding:16px;display:flex;align-items:center;gap:14px;animation:inL .55s cubic-bezier(.2,.8,.3,1.2) 3.6s both"><div style="position:relative;flex:none"><div class="peg ' + tok(maker) + '" style="width:44px;height:44px"></div><span class="tx xbadge xa xa-santa"></span></div><div style="flex:1;min-width:0"><div style="font-size:18px;font-weight:700">' + who(maker) + '</div><div style="font-size:14px;color:var(--wink);margin-top:2px"><span class="tnh">Hide' + (maker === me() ? '' : 's') + ' the code</span><span class="tx">Wrap' + (maker === me() ? '' : 's') + ' the present</span></div></div>' + roleChip(true) + '</div>';
     var sub = R.mode === 'team' ? 'One shared board, taking turns: ' + brs.map(who).join(' → ') : G.rules.rows + ' rows' + (brs.length > 1 ? ', each on their own board' + (G.rules.finish === 'first' ? '. First to crack wins' : '') : ' to crack it');
-    var brCard = '<div class="wood" style="border-radius:20px;padding:16px;display:flex;align-items:center;gap:14px;animation:inR .55s cubic-bezier(.2,.8,.3,1.2) 3.8s both"><div style="display:flex;position:relative;flex:none">' + brs.map(function (p, i) { return '<div class="peg ' + tok(p) + '" style="width:' + (brs.length > 1 ? 34 : 44) + 'px;height:' + (brs.length > 1 ? 34 : 44) + 'px;' + (i ? 'margin-left:-10px;' : '') + 'box-shadow:0 0 0 3px #141418"></div>'; }).join('') + '<span class="tx xbadge">🧝</span></div><div style="flex:1;min-width:0"><div style="font-size:18px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + brs.map(who).join(', ') + '</div><div style="font-size:14px;color:var(--wink);margin-top:2px">' + sub + '</div></div>' + roleChip(false) + '</div>';
+    var brCard = '<div class="wood" style="border-radius:20px;padding:16px;display:flex;align-items:center;gap:14px;animation:inR .55s cubic-bezier(.2,.8,.3,1.2) 3.8s both"><div style="display:flex;position:relative;flex:none">' + brs.map(function (p, i) { return '<div class="peg ' + tok(p) + '" style="width:' + (brs.length > 1 ? 34 : 44) + 'px;height:' + (brs.length > 1 ? 34 : 44) + 'px;' + (i ? 'margin-left:-10px;' : '') + 'box-shadow:0 0 0 3px #141418"></div>'; }).join('') + '<span class="tx xbadge xa xa-elf"></span></div><div style="flex:1;min-width:0"><div style="font-size:18px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + brs.map(who).join(', ') + '</div><div style="font-size:14px;color:var(--wink);margin-top:2px">' + sub + '</div></div>' + roleChip(false) + '</div>';
     var title = R.n === 1 ? 'Let the<br>cracking begin' : (R.n === total ? 'Final<br>round' : 'A fresh<br>code');
     var xtitle = R.n === 1 ? 'Let the<br>unwrapping begin' : (R.n === total ? 'The last<br>present' : 'A fresh<br>present');
     var next = G.makers[R.n];
@@ -1734,7 +1734,7 @@
     }).join('');
     var meReady = G.nextReady[me()], readyCount = G.order.filter(function (p) { return G.nextReady[p]; }).length;
     var btn = meReady ? '<button class="btn btn-g" disabled>Waiting for the others ' + dots + '</button>' : '<button class="btn btn-p" data-a="nextReady">I’m ready</button>';
-    var face = function (p, label) { return '<div style="display:flex;align-items:center;gap:14px;height:100%;padding:0 18px"><div style="position:relative;flex:none"><div class="peg ' + tok(p) + '" style="width:52px;height:52px"></div><span class="tx xbadge">🎅</span></div><div style="flex:1;min-width:0"><div style="font:700 11px Inter,sans-serif;letter-spacing:.14em;color:var(--mut)">' + label + '</div><div class="disp" style="font-size:24px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + who(p) + '</div></div><span class="chip brass"><span class="tx">🎅</span>CODEMAKER</span></div>'; };
+    var face = function (p, label) { return '<div style="display:flex;align-items:center;gap:14px;height:100%;padding:0 18px"><div style="position:relative;flex:none"><div class="peg ' + tok(p) + '" style="width:52px;height:52px"></div><span class="tx xbadge xa xa-santa"></span></div><div style="flex:1;min-width:0"><div style="font:700 11px Inter,sans-serif;letter-spacing:.14em;color:var(--mut)">' + label + '</div><div class="disp" style="font-size:24px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + who(p) + '</div></div><span class="chip brass"><span class="tx xa xa-santa"></span>CODEMAKER</span></div>'; };
     return '<div class="scr" data-k="between' + gk() + '" style="gap:16px">' + connBanner() +
       '<div style="text-align:center;padding-top:10px;animation:rise .4s ease both"><div style="font:700 13px Inter,sans-serif;letter-spacing:.2em;color:var(--gold)">ROUND ' + R.n + ' COMPLETE</div><div class="disp" style="font-size:30px;font-weight:800;margin-top:8px">Roles flip</div></div>' +
       '<div class="flip"><div class="face ff wood">' + face(maker, 'ROUND ' + R.n) + '</div><div class="face fb wood" style="box-shadow:0 0 0 2px var(--gold),0 16px 36px rgba(0,0,0,.5)">' + face(nextMaker, 'ROUND ' + (R.n + 1)) + '</div></div>' +
@@ -1762,10 +1762,10 @@
       return '<div style="display:flex;align-items:center;gap:12px;min-height:52px;' + (i < G.history.length - 1 ? 'border-bottom:1px solid rgba(255,255,255,.06)' : '') + '"><div class="disp num" style="width:22px;font-size:16px;font-weight:800;color:var(--gold2)">' + h.n + '</div><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600">' + (h.maker === me() ? 'You' : esc(h.makerName)) + ' hid the code</div><div style="font-size:12px;color:var(--mut);margin-top:2px">' + parts + (h.penalty ? ' · ' + fmt(-h.penalty) + ' wrong scores' : '') + '</div></div><div style="font:700 14px Inter,sans-serif">' + (bk && !net ? '' : (net >= 0 ? '+' : '') + fmt(net)) + '</div></div>';
     }).join('');
     var hostBtns = L.role === 'host' ? '<button class="btn btn-p" data-a="rematch">Play again</button>' : '<div style="text-align:center;font-size:14px;color:var(--mut)">' + nm('host') + ' can start a new game</div>';
-    return '<div class="scr" data-k="final' + G.game + '" style="gap:16px">' + '<div class="fx fx-flash" style="animation-delay:.25s"></div><div class="fx fx-flash" style="animation-delay:.9s"></div><div class="fx fx-spot"></div>' + '<div class="xdecor" aria-hidden="true"><div class="wsleigh">' + SLEIGH + '</div><div class="xground"><span class="xe tree">🎄</span><span class="xe gift">🎁</span><span class="xe elf">🧝</span><span class="xe snowman">⛄</span></div></div>' +
+    return '<div class="scr" data-k="final' + G.game + '" style="gap:16px">' + '<div class="fx fx-flash" style="animation-delay:.25s"></div><div class="fx fx-flash" style="animation-delay:.9s"></div><div class="fx fx-spot"></div>' + '<div class="xdecor" aria-hidden="true"><div class="wsleigh">' + SLEIGH + '</div><div class="xground"></div></div>' +
       '<div style="position:absolute;inset:0;pointer-events:none;opacity:.85;overflow:hidden" aria-hidden="true">' + conf + '</div>' + connBanner() +
       '<div class="hdr" style="justify-content:center;position:relative"><span class="hl">Game over · ' + G.history.length + ' rounds</span></div>' +
-      '<div style="display:flex;flex-direction:column;align-items:center;gap:12px;position:relative;animation:rise .5s ease .2s both"><div style="position:relative"><div class="peg ' + (winners.length === 1 ? tok(winners[0]) : 'pearl') + '" style="width:88px;height:88px"></div><div class="brass" style="position:absolute;top:-10px;right:-14px;width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;animation:crown .5s cubic-bezier(.3,.7,.4,1.3) .7s both"><span class="tnh">' + I.crown + '</span><span class="tx" style="font-size:24px;line-height:1">⭐</span></div></div>' +
+      '<div style="display:flex;flex-direction:column;align-items:center;gap:12px;position:relative;animation:rise .5s ease .2s both"><div style="position:relative"><div class="peg ' + (winners.length === 1 ? tok(winners[0]) : 'pearl') + '" style="width:88px;height:88px"></div><div class="brass" style="position:absolute;top:-10px;right:-14px;width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;animation:crown .5s cubic-bezier(.3,.7,.4,1.3) .7s both"><span class="tnh">' + I.crown + '</span><span class="tx xa xa-star" style="font-size:24px"></span></div></div>' +
       '<h1 class="disp" style="margin:0;font-size:56px;line-height:.95;text-align:center">' + title + '</h1><div class="stamp" style="position:relative;animation-delay:1.3s;font-size:24px"><span class="tn">Case closed</span><span class="th">Session terminated</span><span class="tx">Merry Christmas!</span></div></div>' +
       '<div style="display:flex;flex-direction:column;gap:8px;position:relative;animation:rise .5s ease .5s both">' + ranking + '</div>' +
       '<div class="wood" style="border-radius:20px;padding:4px 16px;position:relative;animation:rise .5s ease .8s both">' + rounds + '</div>' +
@@ -1913,7 +1913,7 @@
       if (document.documentElement.getAttribute('data-theme') !== st) document.documentElement.setAttribute('data-theme', st);
       fresh.peg = 0; fresh.key = 0;
       var scr = screenHtml();
-      if (st === 'xmas') scr = scr.replace(/<\/div>\s*$/, '<div class="xground2" aria-hidden="true"><span class="xg tree">🎄</span><span class="xg gifts">🎁</span><span class="xg gift2">🎁</span><span class="xg deer">🦌</span><span class="xg elf">🧝</span><span class="xg snowman">⛄</span></div></div>');
+      if (st === 'xmas') scr = scr.replace(/<\/div>\s*$/, '<div class="xground2" aria-hidden="true"></div></div>');
       var newKey = (/data-k="([^"]*)"/.exec(scr) || [])[1] || '';
       var html = scr + tipHtml((/data-k="([^"]*)"/.exec(scr) || [])[1]) + sheetHtml() + (L.toast ? '<div class="toast" role="status">' + esc(L.toast) + '</div>' : '');
       var tpl = document.createElement('template');
@@ -2110,7 +2110,7 @@
       body = '<div class="srain" aria-hidden="true"></div><div class="sbeam" aria-hidden="true"></div><div class="sbeam b2" aria-hidden="true"></div><div class="sflash" aria-hidden="true"></div>';
     }
     el.innerHTML = body + '<div class="stitle"><div class="sword disp">' + word + '</div><div class="stag"><span>' + (hk ? '&gt; breach the code_' : (xm ? 'Guess what’s in the present' : 'Crack the code. Trust no one.')) + '</span></div><div class="spegs">' + pegs + '</div></div>' +
-      '<div class="senter">' + (hk ? '[ tap to enter ]' : (xm ? 'Tap to unwrap 🎁' : 'Tap to enter')) + '</div>';
+      '<div class="senter">' + (hk ? '[ tap to enter ]' : (xm ? 'Tap to unwrap' : 'Tap to enter')) + '</div>';
     document.body.appendChild(el);
     if (hk) {
       // the title decrypts itself, left to right

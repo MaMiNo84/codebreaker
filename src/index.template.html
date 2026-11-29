@@ -9,7 +9,7 @@
 <title>Codebreaker</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&amp;family=Special+Elite&amp;family=VT323&amp;family=Share+Tech+Mono&amp;family=Mountains+of+Christmas:wght@400;700&amp;family=Fredoka:wght@500;600;700&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&amp;family=Special+Elite&amp;family=VT323&amp;family=Share+Tech+Mono&amp;family=Cinzel:wght@600;700;800&amp;family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&amp;family=Pinyon+Script&amp;family=Playfair+Display+SC:wght@700;900&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
 <style>
 :root{--rh:34px;--hs:28px;--ink:#F4F4F5;--mut:#A1A1AA;--mut2:#A1A1AA;--dim:#8B8B94;--gold:#FACC15;--gold2:#FDE68A;--wink:#A1A1AA}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -755,6 +755,139 @@ html[data-theme="xmas"] body::before{background-image:url("data:image/svg+xml,%3
 .xh.h9{left:12%;bottom:17%;font-size:46px;animation:fade .5s ease .7s both}.xh.h10{right:23%;bottom:42%;font-size:34px;animation:fade .5s ease .8s both}
 .xh.h11{left:44%;bottom:14%;font-size:22px;animation:giftpop .6s cubic-bezier(.3,.7,.4,1.4) 2.9s both}.xh.h12{left:23%;bottom:7%;font-size:34px;animation:fade .5s ease 1s both}
 .xh.h13{right:10%;bottom:9%;font-size:32px;animation:fade .5s ease 1.2s both,peek 2.6s ease-in-out 1.7s infinite}.xh.h14{right:21%;bottom:9%;font-size:28px;animation:giftpop .6s cubic-bezier(.3,.7,.4,1.4) 3.05s both}
+/* ===================== Christmas: the warm painted look ===================== */
+/* gold serif lettering, red velvet, walnut, glass baubles, parchment, warm fairy lights and painted pictures */
+/*__XART__*/
+[data-theme="xmas"]{--ink:#F6ECD6;--mut:#E2D5BA;--mut2:#E9C98A;--dim:#B9AC92;--wink:#E2D5BA;--gold:#EEC46C;--gold2:#F8DE9D;--goldrgb:238,196,108;--sel:#F8DE9D}
+html[data-theme="xmas"],html[data-theme="xmas"] body{background:#0A1226;font-family:'Libre Caslon Text',Georgia,serif}
+/* every screen sits in front of a painting: out-of-focus tree lights, the lamplit street, the snowman */
+[data-theme="xmas"] .scr{background:linear-gradient(180deg,rgba(7,11,28,.7) 0%,rgba(7,11,28,.52) 40%,rgba(7,11,28,.8) 100%),var(--x-bokeh) 50% 30%/cover,#0B1630}
+[data-theme="xmas"] .scr[data-k="welcome"]{background:linear-gradient(180deg,rgba(6,10,26,.86) 0%,rgba(6,10,26,.45) 24%,rgba(6,10,26,.52) 50%,rgba(6,10,26,.94) 100%),var(--x-village) 50% 0/cover,#0B1630}
+[data-theme="xmas"] .scr[data-k^="final"]{background:linear-gradient(180deg,rgba(6,10,26,.6) 0%,rgba(6,10,26,.3) 26%,rgba(6,10,26,.88) 58%,rgba(6,10,26,.97) 100%),var(--x-snowman) 50% 0/100% auto no-repeat,#0B1630}
+/* warm fairy lights along the top */
+html[data-theme="xmas"] body::before{height:52px;top:calc(env(safe-area-inset-top) - 6px);background-image:var(--x-lights);background-size:390px 52px;animation:xlt 2.8s ease-in-out infinite}
+html[data-theme="xmas"] body::after{background:none;animation:none}
+@keyframes xlt{0%,100%{filter:brightness(.86)}50%{filter:brightness(1.2)}}
+/* type: gold serif capitals, Roman small capitals for labels, a book face for reading, a script for flourishes */
+[data-theme="xmas"] #app .disp,[data-theme="xmas"] .splash .disp{font-family:'Playfair Display SC',Georgia,serif!important;font-weight:900!important;letter-spacing:.01em}
+[data-theme="xmas"] #app .disp.num,[data-theme="xmas"] #app .cdn{font-family:'Cinzel',Georgia,serif!important;font-weight:700!important}
+[data-theme="xmas"] .t{font-size:31px!important;line-height:1.06!important;text-shadow:none;background:linear-gradient(180deg,#FFF4D2 0%,#F8D98F 30%,#E0AA48 55%,#A8701E 70%,#F4D27F 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;filter:drop-shadow(0 2px 0 rgba(52,18,4,.9)) drop-shadow(0 0 14px rgba(255,186,90,.28))}
+[data-theme="xmas"] .sub{font-family:'Libre Caslon Text',Georgia,serif;color:var(--mut)}
+[data-theme="xmas"] .lab,[data-theme="xmas"] .hl{font-family:'Cinzel',Georgia,serif!important;font-weight:700!important;letter-spacing:.14em;color:var(--gold)}
+[data-theme="xmas"] .typed{font:400 31px/1.15 'Pinyon Script',cursive;letter-spacing:0;color:#FFF1D2;text-shadow:0 1px 2px rgba(0,0,0,.8),0 0 14px rgba(0,0,0,.5)}
+[data-theme="xmas"] .bl{font:700 13px 'Cinzel',Georgia,serif;letter-spacing:.16em;color:var(--gold2);text-shadow:0 1px 2px rgba(0,0,0,.8)}
+/* the title hangs on a red velvet banner with a gold border and a fringe */
+[data-theme="xmas"] .title-glow{position:relative;display:inline-block;padding:16px 22px 18px;font-size:min(40px,10.4vw)!important;line-height:1!important;letter-spacing:.02em;background:none;-webkit-background-clip:border-box;background-clip:border-box;color:#F6D68A;-webkit-text-fill-color:#F6D68A;filter:none;text-shadow:0 1px 0 #FFF1C8,0 2px 0 rgba(52,18,4,.95),0 0 16px rgba(255,186,90,.4)}
+[data-theme="xmas"] .title-glow::before{content:'';position:absolute;inset:0;z-index:-1;border-radius:3px;background:linear-gradient(180deg,#B8292A 0%,#931A1D 55%,#6E1015 100%);box-shadow:inset 0 0 0 2px #E3B35A,inset 0 0 0 6px #8A171B,inset 0 0 0 7px rgba(227,179,90,.6),0 18px 34px rgba(0,0,0,.55)}
+[data-theme="xmas"] .title-glow::after{content:'';position:absolute;left:8px;right:8px;bottom:-10px;height:10px;z-index:-1;background:repeating-linear-gradient(90deg,#E8BC5E 0 2px,#9E6E24 2px 3px,transparent 3px 5px);-webkit-mask-image:linear-gradient(#000 55%,transparent);mask-image:linear-gradient(#000 55%,transparent)}
+/* buttons: lacquered red and pine green with a gold rim and snow on top */
+[data-theme="xmas"] .btn{position:relative;font-family:'Cinzel',Georgia,serif!important;font-weight:700!important;font-size:16px!important;letter-spacing:.06em}
+[data-theme="xmas"] .btn.sm{font-size:13px!important}
+[data-theme="xmas"] .btn-p{background:linear-gradient(180deg,#D23F33 0%,#A82220 48%,#7C1418 100%);color:#FFE9B8;text-shadow:0 1px 0 rgba(70,8,10,.8);box-shadow:inset 0 1px 0 rgba(255,214,170,.55),inset 0 -2px 0 rgba(60,4,8,.45),0 0 0 2px #D8A64A,0 0 0 3px rgba(70,30,8,.6),0 6px 0 #4A0A0E,0 12px 22px rgba(0,0,0,.5)}
+[data-theme="xmas"] .btn-p:active{transform:translateY(3px);box-shadow:inset 0 1px 0 rgba(255,214,170,.45),0 0 0 2px #D8A64A,0 3px 0 #4A0A0E,0 6px 12px rgba(0,0,0,.45)}
+[data-theme="xmas"] a.btn-p,[data-theme="xmas"] a.btn-p:visited{color:#FFE9B8}
+[data-theme="xmas"] .btn-g{background:linear-gradient(180deg,#38874F 0%,#22603A 50%,#163F25 100%);color:#F6EBD0;text-shadow:0 1px 0 rgba(6,30,14,.8);box-shadow:inset 0 1px 0 rgba(200,255,210,.35),inset 0 -2px 0 rgba(0,20,8,.45),0 0 0 2px #C9A048,0 0 0 3px rgba(20,30,8,.6),0 5px 0 #0B2414,0 10px 20px rgba(0,0,0,.45)}
+[data-theme="xmas"] .btn-g:active{transform:translateY(2px);box-shadow:inset 0 1px 0 rgba(200,255,210,.3),0 0 0 2px #C9A048,0 3px 0 #0B2414}
+[data-theme="xmas"] a.btn-g,[data-theme="xmas"] a.btn-g:visited{color:#F6EBD0}
+[data-theme="xmas"] .btn.sm.btn-g{box-shadow:inset 0 1px 0 rgba(200,255,210,.3),0 0 0 1.5px #C9A048,0 3px 0 #0B2414}
+[data-theme="xmas"] .btn-p::before,[data-theme="xmas"] .btn-g:not(.sm)::before{content:'';position:absolute;left:6px;right:8px;top:-8px;height:14px;z-index:1;pointer-events:none;opacity:1;background:radial-gradient(18px 10px at 8% 80%,#fff 62%,transparent 64%),radial-gradient(26px 12px at 27% 72%,#fff 62%,transparent 64%),radial-gradient(20px 9px at 48% 82%,#fff 62%,transparent 64%),radial-gradient(30px 12px at 70% 70%,#fff 62%,transparent 64%),radial-gradient(18px 9px at 92% 82%,#fff 62%,transparent 64%),linear-gradient(#fff,#fff) 0 100%/100% 6px no-repeat;filter:drop-shadow(0 2px 1.5px rgba(30,50,100,.35))}
+[data-theme="xmas"] .btn:disabled,[data-theme="xmas"] .btn.off{background:linear-gradient(180deg,#5A4B3A,#3E3328);color:#C4B79C;box-shadow:0 0 0 1.5px rgba(201,160,72,.35);text-shadow:none;transform:none}
+[data-theme="xmas"] .btn:disabled::before,[data-theme="xmas"] .btn.off::before{display:none}
+[data-theme="xmas"] .linkbtn{font-family:'Libre Caslon Text',Georgia,serif;font-style:italic;font-weight:400;color:#F1DDB0;text-decoration:underline;text-decoration-color:rgba(227,179,90,.6);text-underline-offset:4px}
+/* chips: Santa red for the Codemaker, elf green for the Codebreakers; brass is brass */
+[data-theme="xmas"] .chip{font-family:'Cinzel',Georgia,serif;font-weight:700;letter-spacing:.12em}
+[data-theme="xmas"] .brass{background:linear-gradient(90deg,#7A5218,#F3D58C 30%,#C89036 60%,#7A5218);color:#2A1A10;box-shadow:none}
+[data-theme="xmas"] .chip.brass{background:linear-gradient(#B42A27,#7F151A);color:#FFE3AA;box-shadow:inset 0 0 0 1px rgba(240,190,110,.6)}
+[data-theme="xmas"] .chip.pc{background:linear-gradient(#2C7445,#164A2A);color:#F6EBD0;box-shadow:inset 0 0 0 1px rgba(240,190,110,.5)}
+[data-theme="xmas"] .chip.steel{background:rgba(9,17,38,.7);color:#F8DE9D;box-shadow:inset 0 0 0 1px rgba(227,179,90,.6)}
+/* walnut for the board and the logo, a darker trough for the peg tray, night-blue glass for cards */
+[data-theme="xmas"] .wood{background:linear-gradient(180deg,rgba(255,220,170,.08),rgba(0,0,0,.24)),var(--x-wood) 50%/cover,#3A2414;box-shadow:inset 0 1px 0 rgba(255,220,170,.22),inset 0 0 0 1px rgba(227,179,90,.5),inset 0 -3px 0 rgba(0,0,0,.35),0 14px 30px rgba(0,0,0,.55)}
+[data-theme="xmas"] .board.wood,[data-theme="xmas"] .logo3d.wood{box-shadow:inset 0 1px 0 rgba(255,220,170,.22),inset 0 0 0 1.5px rgba(227,179,90,.55),0 3px 0 #24150B,0 6px 0 #170D06,0 26px 36px -8px rgba(0,0,0,.85)}
+[data-theme="xmas"] .tray{background:linear-gradient(180deg,rgba(0,0,0,.38),rgba(0,0,0,.16)),var(--x-wood) 50%/cover,#2B190D;box-shadow:inset 0 3px 8px rgba(0,0,0,.7),inset 0 0 0 1px rgba(227,179,90,.35)}
+[data-theme="xmas"] .card{background:linear-gradient(180deg,rgba(18,32,66,.8),rgba(9,17,38,.88));box-shadow:inset 0 0 0 1px rgba(227,179,90,.42),0 10px 22px -10px rgba(0,0,0,.6)}
+[data-theme="xmas"] .pill{background:rgba(9,17,38,.72);box-shadow:inset 0 0 0 1px rgba(227,179,90,.5);font-family:'Cinzel',Georgia,serif;font-weight:700}
+[data-theme="xmas"] .tipcard{background:linear-gradient(180deg,#16294F,#0B1630);box-shadow:0 20px 50px rgba(0,0,0,.75),inset 0 0 0 1px rgba(227,179,90,.55)}
+[data-theme="xmas"] .sheet{background:linear-gradient(180deg,#16294F,#0B1630);box-shadow:0 -10px 40px rgba(0,0,0,.6),inset 0 1px 0 rgba(227,179,90,.6)}
+[data-theme="xmas"] .sheet h2{font-weight:900}
+[data-theme="xmas"] .toast{background:linear-gradient(180deg,#22603A,#163F25);box-shadow:0 14px 34px rgba(0,0,0,.6),inset 0 0 0 1px rgba(227,179,90,.6);font:400 15px/1.35 'Libre Caslon Text',Georgia,serif;color:#F6EBD0}
+/* holes carved in walnut; baubles of coloured glass with a gold cap; key pegs are gold and white stars */
+[data-theme="xmas"] .hole,[data-theme="xmas"] .khole{background:radial-gradient(circle at 50% 38%,#120A05,#22140A 55%,#3D2614 100%);box-shadow:inset 0 3px 6px rgba(0,0,0,.75),0 1px 0 rgba(255,214,160,.16)}
+[data-theme="xmas"] .hb.target .hole{box-shadow:inset 0 3px 6px rgba(0,0,0,.75),0 0 0 2px rgba(255,198,107,.9),0 0 14px rgba(255,190,90,.6)}
+[data-theme="xmas"] .hole.hr{box-shadow:inset 0 3px 6px rgba(0,0,0,.75),0 0 0 2.5px #4ADE80}
+[data-theme="xmas"] .hole.he{box-shadow:inset 0 3px 6px rgba(0,0,0,.75),0 0 0 2.5px #FBBF24}
+[data-theme="xmas"] .peg{box-shadow:inset -2px -4px 7px rgba(0,0,0,.35),0 3px 6px rgba(0,0,0,.5)}
+[data-theme="xmas"] .ruby{background:radial-gradient(circle at 33% 27%,rgba(255,255,255,.95) 0 5%,rgba(255,255,255,.4) 11%,rgba(255,255,255,0) 21%),radial-gradient(circle at 66% 76%,rgba(255,255,255,.22) 0 6%,rgba(255,255,255,0) 16%),radial-gradient(circle at 40% 34%,#FF8A7A 0%,#C3161F 50%,#4A0509 100%)}
+[data-theme="xmas"] .amber{background:radial-gradient(circle at 33% 27%,rgba(255,255,255,.95) 0 5%,rgba(255,255,255,.4) 11%,rgba(255,255,255,0) 21%),radial-gradient(circle at 66% 76%,rgba(255,255,255,.22) 0 6%,rgba(255,255,255,0) 16%),radial-gradient(circle at 40% 34%,#FFF0B8 0%,#E5AC2E 50%,#6E4507 100%)}
+[data-theme="xmas"] .jade{background:radial-gradient(circle at 33% 27%,rgba(255,255,255,.95) 0 5%,rgba(255,255,255,.4) 11%,rgba(255,255,255,0) 21%),radial-gradient(ellipse 140% 70% at 50% 8%,rgba(0,0,0,0) 66%,rgba(250,214,130,.92) 67% 74%,rgba(0,0,0,0) 75%),radial-gradient(circle at 40% 34%,#93E4AE 0%,#1F8049 50%,#05291A 100%)}
+[data-theme="xmas"] .cobalt{background:radial-gradient(circle at 33% 27%,rgba(255,255,255,.95) 0 5%,rgba(255,255,255,.4) 11%,rgba(255,255,255,0) 21%),radial-gradient(circle at 66% 76%,rgba(255,255,255,.22) 0 6%,rgba(255,255,255,0) 16%),radial-gradient(circle at 40% 34%,#A6CBFF 0%,#2457B5 50%,#071A44 100%)}
+[data-theme="xmas"] .plum{background:radial-gradient(circle at 33% 27%,rgba(255,255,255,.95) 0 5%,rgba(255,255,255,.4) 11%,rgba(255,255,255,0) 21%),radial-gradient(circle at 66% 76%,rgba(255,255,255,.22) 0 6%,rgba(255,255,255,0) 16%),radial-gradient(circle at 40% 34%,#E8AEEF 0%,#7D3190 50%,#290735 100%)}
+[data-theme="xmas"] .pearl{background:radial-gradient(circle at 33% 27%,#fff 0 6%,rgba(255,255,255,.5) 12%,rgba(255,255,255,0) 22%),radial-gradient(circle at 40% 34%,#FFFFFF 0%,#E2DCD1 50%,#867E72 100%)}
+[data-theme="xmas"] .hole>.peg::before,[data-theme="xmas"] .tp .peg::before,[data-theme="xmas"] .spegs .peg::before{background:linear-gradient(90deg,#6E4914,#F6D98C 42%,#C8902F 62%,#6E4914)}
+[data-theme="xmas"] .kb{background:radial-gradient(circle at 42% 36%,#FFF7D6,#F7CD62 45%,#B37B1F)}
+[data-theme="xmas"] .kp{background:radial-gradient(circle at 42% 36%,#FFFFFF,#E9EDF3 50%,#98A2B4)}
+[data-theme="xmas"] .tp.held .peg{box-shadow:0 12px 14px rgba(0,0,0,.6),0 0 0 3px #F3D58C,0 0 20px rgba(255,200,110,.75)}
+[data-theme="xmas"] .row.live{background:linear-gradient(90deg,rgba(255,196,107,.18),rgba(255,196,107,.06));box-shadow:inset 0 0 0 1.5px rgba(255,196,107,.6)}
+[data-theme="xmas"] .rn{font-family:'Cinzel',Georgia,serif;font-weight:700;color:rgba(244,222,170,.75)}
+/* the hidden code is a wrapped present: red paper with white snowflakes, a gold ribbon, parchment tags */
+[data-theme="xmas"] .tape{background:linear-gradient(90deg,rgba(0,0,0,0) calc(50% - 10px),#C8902F calc(50% - 10px),#F8DF9F 50%,#C8902F calc(50% + 10px),rgba(0,0,0,0) calc(50% + 10px)),var(--x-flakes) 0 0/46px 46px,linear-gradient(180deg,#C7322D,#9C1C1F 58%,#781116)}
+[data-theme="xmas"] .tape.sheen{background-image:linear-gradient(100deg,rgba(255,255,255,0) 0,rgba(255,255,255,.4) 50%,rgba(255,255,255,0) 100%),linear-gradient(90deg,rgba(0,0,0,0) calc(50% - 10px),#C8902F calc(50% - 10px),#F8DF9F 50%,#C8902F calc(50% + 10px),rgba(0,0,0,0) calc(50% + 10px)),var(--x-flakes),linear-gradient(180deg,#C7322D,#9C1C1F 58%,#781116);background-size:160px 100%,auto,46px 46px,auto;background-repeat:no-repeat,no-repeat,repeat,no-repeat}
+[data-theme="xmas"] .tag{background:var(--x-parch) 50%/cover,#F1E3C3;color:#3A2414;border:0;border-radius:4px;font:700 11px 'Cinzel',Georgia,serif;letter-spacing:.14em;box-shadow:0 2px 6px rgba(0,0,0,.45)}
+[data-theme="xmas"] .tag::before{content:'';width:6px;height:6px;border-radius:50%;background:#7A5A36;box-shadow:inset 0 1px 1px rgba(0,0,0,.5);flex:none}
+[data-theme="xmas"] .tape .q{background:var(--x-parch) 50%/cover,#F1E3C3;color:#9E1B20;font:900 19px 'Playfair Display SC',Georgia,serif;border-radius:6px}
+[data-theme="xmas"] .tile{background:var(--x-parch) 50%/cover,#F1E3C3;color:#9E1B20;box-shadow:0 4px 0 #6B4A26,inset 0 0 0 1px rgba(120,80,30,.4);font-family:'Cinzel',Georgia,serif}
+[data-theme="xmas"] .tile.cur{box-shadow:0 4px 0 #6B4A26,inset 0 0 0 2px #C8902F}
+[data-theme="xmas"] .namein{font-family:'Libre Caslon Text',Georgia,serif;background:rgba(9,17,38,.7);box-shadow:inset 0 2px 6px rgba(0,0,0,.5),inset 0 0 0 1px rgba(227,179,90,.45)}
+[data-theme="xmas"] .namein:focus{box-shadow:inset 0 2px 6px rgba(0,0,0,.5),inset 0 0 0 2px #E3B35A,0 0 18px rgba(255,190,90,.2)}
+[data-theme="xmas"] .tok.sel{background:rgba(238,196,108,.12);box-shadow:inset 0 0 0 2px #E3B35A}
+/* settings: dark recesses; the chosen option is red lacquer, switches are pine green with a snowball */
+[data-theme="xmas"] .segs{background:rgba(5,10,26,.6);box-shadow:inset 0 2px 5px rgba(0,0,0,.6),inset 0 0 0 1px rgba(227,179,90,.3)}
+[data-theme="xmas"] .seg{font:700 13px 'Cinzel',Georgia,serif;letter-spacing:.03em;color:#E8DAB9}
+[data-theme="xmas"] .seg.on{background:linear-gradient(180deg,#C2302B,#8C171B);color:#FFEBC0;box-shadow:inset 0 1px 0 rgba(255,210,170,.45),0 2px 4px rgba(80,10,10,.45)}
+[data-theme="xmas"] .sw{background:rgba(5,10,26,.6);box-shadow:inset 0 2px 5px rgba(0,0,0,.7),inset 0 0 0 1px rgba(227,179,90,.3)}
+[data-theme="xmas"] .sw i,[data-theme="xmas"] .sw.on i{background:radial-gradient(circle at 36% 30%,#fff,#E6EBF2 55%,#AEB8C8)}
+[data-theme="xmas"] .sw.on{background:linear-gradient(180deg,#2F7C48,#1A4F2D);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),inset 0 0 0 1px rgba(227,179,90,.4)}
+/* stamps are parchment labels; the countdown wreath carries a gold star */
+[data-theme="xmas"] .stamp{background:var(--x-parch) 50%/cover,#F1E3C3;color:#9E1B20;border:3px double #9E1B20;border-radius:6px;font:900 26px/1.05 'Playfair Display SC',Georgia,serif;box-shadow:0 6px 16px rgba(0,0,0,.45)}
+[data-theme="xmas"] .stamp.gold{color:#1F5A33;border-color:#1F5A33}
+[data-theme="xmas"] .dialmark::before{content:'★';font-size:30px;line-height:1;color:#F3D58C;text-shadow:0 0 10px rgba(255,200,110,.75)}
+/* opening titles: the lit tree, gold letters, a script line */
+[data-theme="xmas"] .splash{background:linear-gradient(180deg,rgba(5,9,24,.9) 0%,rgba(5,9,24,.4) 30%,rgba(5,9,24,.18) 55%,rgba(5,9,24,.9) 100%),var(--x-tree) 50% 40%/cover,#0B1630}
+[data-theme="xmas"] .splash .xmoon,[data-theme="xmas"] .splash .xstars,[data-theme="xmas"] .splash .xsleigh,[data-theme="xmas"] .splash .xhills{display:none}
+[data-theme="xmas"] .sword span{background:linear-gradient(180deg,#FFF4D2 0%,#F8D98F 28%,#E0AA48 52%,#A8701E 66%,#F4D27F 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;text-shadow:none;filter:drop-shadow(0 2px 0 rgba(52,18,4,.9)) drop-shadow(0 0 12px rgba(255,186,90,.35))}
+[data-theme="xmas"] .sword span:nth-child(even){text-shadow:none}
+[data-theme="xmas"] .stitle{margin-top:-52vh}
+[data-theme="xmas"] .splash .sword{position:relative;font-size:min(38px,9.4vw);padding:16px 20px 18px}
+[data-theme="xmas"] .sword span{letter-spacing:.02em}
+[data-theme="xmas"] .sword::before{content:'';position:absolute;inset:0;z-index:-1;border-radius:3px;background:linear-gradient(180deg,#B8292A 0%,#931A1D 55%,#6E1015 100%);box-shadow:inset 0 0 0 2px #E3B35A,inset 0 0 0 6px #8A171B,inset 0 0 0 7px rgba(227,179,90,.6),0 18px 34px rgba(0,0,0,.55);animation:fade .6s ease .5s both}
+[data-theme="xmas"] .sword::after{content:'';position:absolute;left:8px;right:8px;bottom:-10px;height:10px;z-index:-1;background:repeating-linear-gradient(90deg,#E8BC5E 0 2px,#9E6E24 2px 3px,transparent 3px 5px);-webkit-mask-image:linear-gradient(#000 55%,transparent);mask-image:linear-gradient(#000 55%,transparent);animation:fade .6s ease .5s both}
+[data-theme="xmas"] .stag{font:400 32px/1.15 'Pinyon Script',cursive;letter-spacing:0;color:#FFF1D2;text-shadow:0 1px 2px rgba(0,0,0,.8),0 0 14px rgba(0,0,0,.5)}
+[data-theme="xmas"] .senter{font:700 15px 'Cinzel',Georgia,serif;letter-spacing:.2em;color:#F8DE9D;text-shadow:0 1px 2px rgba(0,0,0,.8)}
+/* the snowy ground along the bottom of every screen: painted presents instead of emoji */
+[data-theme="xmas"] .xground2{height:calc(88px + env(safe-area-inset-bottom));background:var(--x-presents) 50% 100%/auto 88px no-repeat;opacity:.9}
+[data-theme="xmas"] .xg,[data-theme="xmas"] .xrain{display:none!important}
+/* painted portraits and presents (.xa), used for icons, badges and the visitors */
+.xa{display:inline-block;width:1em;height:1em;border-radius:50%;background:50%/cover no-repeat;vertical-align:middle;box-shadow:0 0 0 .05em #E3B35A,0 .06em .18em rgba(0,0,0,.5)}
+[data-theme="xmas"] .tx.xa{display:inline-block}
+.xa-santa{background-image:var(--x-f-santa)}.xa-elf{background-image:var(--x-f-elf)}.xa-deer{background-image:var(--x-f-reindeer)}.xa-snowman{background-image:var(--x-f-snowman)}
+.xa-gift{width:1.37em;border-radius:0;box-shadow:none;background-image:var(--x-gift);background-size:contain;filter:drop-shadow(0 .05em .08em rgba(0,0,0,.45))}
+.xa-star{border-radius:0;box-shadow:none;background:radial-gradient(circle at 42% 36%,#FFF7D6,#F7CD62 45%,#B37B1F);clip-path:polygon(50% 0,61.8% 35.4%,98.1% 35.4%,68.8% 57.3%,79.4% 91%,50% 70%,20.6% 91%,31.2% 57.3%,1.9% 35.4%,38.2% 35.4%)}
+.chip .xa{font-size:15px;margin:-2px 2px -2px -3px}
+.xbadge.xa{font-size:30px;right:-10px;top:-12px}
+.xa-band{display:inline-block;height:150px;background:50% 100%/contain no-repeat}
+.xa-deerband{width:308px;background-image:var(--x-deer)}.xa-elfband{width:166px;background-image:var(--x-elves)}
+/* the visitors, painted */
+[data-theme="xmas"] .xf-santa .xf-face{font-size:0;width:min(300px,74vw);aspect-ratio:560/607;background:var(--x-santa) 50% 100%/contain no-repeat;filter:drop-shadow(0 12px 20px rgba(0,0,0,.5))}
+[data-theme="xmas"] .xf-santa.b .xf-face{width:min(330px,82vw)}
+[data-theme="xmas"] .xf-bubble{background:var(--x-parch) 50%/cover,#F1E3C3;color:#2A1A10;font:400 30px/1.1 'Pinyon Script',cursive;padding:12px 18px 10px;box-shadow:0 10px 24px rgba(0,0,0,.5),inset 0 0 0 1px rgba(120,80,30,.4)}
+[data-theme="xmas"] .xf-bubble.sm{font-size:26px}
+[data-theme="xmas"] .xf-splat{background:var(--x-splat) 50%/contain no-repeat;filter:drop-shadow(0 4px 8px rgba(0,0,0,.25));rotate:var(--r,0deg)}
+[data-theme="xmas"] .xf-splat svg{display:none}
+[data-theme="xmas"] .xf-ball{background:radial-gradient(circle at 34% 28%,#FFFFFF 0 26%,#EEF3FA 50%,#B9C9DE 82%,#8FA3BD 100%)}
+[data-theme="xmas"] .xf-thrower{font-size:92px}
+[data-theme="xmas"] .xf-peek .xf-pk{font-size:104px;filter:none}
+[data-theme="xmas"] .xf-part{color:#F8DE9D;text-shadow:0 0 8px rgba(255,200,110,.85)}
+[data-theme="xmas"] .xf-parade{bottom:calc(4px + env(safe-area-inset-bottom))}
+[data-theme="xmas"] .xf-parade.top{top:calc(54px + env(safe-area-inset-top))}
 @media (prefers-reduced-motion:reduce){#xcrys{display:none!important}}
 </style>
 </head>
