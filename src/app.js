@@ -464,6 +464,7 @@
       flash: function () { if (hacker()) { for (var i = 0; i < 6; i++) tone('square', 2000 + Math.random() * 1500, null, 0.02, 0.03, i * 0.025); } else { noise(0.05, 0.4, 0, 'highpass', 3000, 0.7); noise(0.18, 0.18, 0.06, 'bandpass', 1800, 0.8); } },
       alert: function () { if (hacker()) { tone('square', 300, null, 0.1, 0.06); tone('square', 300, null, 0.1, 0.06, 0.15); } else tone('triangle', 440, 300, 0.35, 0.15); },
       hohoho: function () {}, toss: function () {}, splat: function () {}, parade: function () {}, march: function () {}, gust: function () {}, dash: function () {},
+      pop: function () {}, peek: function () {}, brr: function () {}, snowfall: function () {},
       tap: function () { if (hacker()) tone('square', 2400, null, 0.022, 0.025); else { noise(0.016, 0.22, 0, 'bandpass', 1700, 3); tone('sine', 380, 240, 0.045, 0.06); } },
       pick: function () { if (hacker()) tone('square', 900, 1600, 0.05, 0.04); else { noise(0.02, 0.35, 0, 'bandpass', 3300, 4); tone('sine', 520, 820, 0.06, 0.08); } },
       lift: function () { if (hacker()) tone('square', 1300, 520, 0.07, 0.04); else { tone('sine', 300, 560, 0.08, 0.1); noise(0.02, 0.28, 0, 'bandpass', 2400, 3); } },
@@ -509,6 +510,11 @@
       march: function () { for (var k = 0; k < 9; k++) { noise(0.04, 0.4, k * 0.36, 'lowpass', 500, 1); jingle(2, 0.2, k * 0.36 + 0.18); } },
       gust: function () { sweep(2.4, 0.45, 300, 1400, 0, 0.8); sweep(2.0, 0.25, 900, 2600, 0.3, 1.2); jingle(6, 0.18, 1.2); },
       dash: function () { jingle(8, 0.3); sweep(0.6, 0.25, 700, 2400, 0, 1.2); },
+      // an elf pops up; Rudolph's nose lights up; the snowman shivers; snow starts falling
+      pop: function () { [1319, 1760, 2349].forEach(function (f, i) { bell(f, 0.5, 0.07, i * 0.06); }); jingle(4, 0.22, 0.05); },
+      peek: function () { bell(2093, 1.2, 0.1); bell(2637, 1.2, 0.08, 0.18); jingle(6, 0.25, 0.1); },
+      brr: function () { sweep(1.1, 0.3, 400, 1600, 0, 0.9); bell(784, 0.8, 0.07, 0.25); bell(659, 0.8, 0.07, 0.43); },
+      snowfall: function () { for (var i = 0; i < 9; i++) bell(2093 + Math.random() * 2000, 1.4, 0.05, i * 0.22); sweep(2.6, 0.25, 500, 1500, 0, 0.8); },
       pick: function () { bell(2093, 0.35, 0.08); },
       peg: function () { bell(1760, 0.45, 0.11); noise(0.012, 0.25, 0, 'highpass', 7000, 1); },
       lift: function () { tone('sine', 1400, 2300, 0.08, 0.08); },
@@ -788,7 +794,7 @@
 
   // ---------- Christmas extras (Christmas style only): snowballs, Santa, reindeer, elves, presents, more snow ----------
   var XFX = (function () {
-    var lay = null, timer = null, reduced = false;
+    var lay = null, timer = null, reduced = false, lastTap = 0;
     try { reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
     var SPLAT = '<svg viewBox="0 0 200 200" width="100%" height="100%"><defs><radialGradient id="xsg" cx="45%" cy="40%" r="62%"><stop offset="0" stop-color="#fff"/><stop offset=".72" stop-color="#F1F6FD"/><stop offset="1" stop-color="#C6D6EC"/></radialGradient></defs><g fill="url(#xsg)"><path d="M100 30 C116 32 120 48 134 44 C152 40 158 60 148 72 C166 80 164 102 146 108 C150 126 132 140 116 130 C108 148 88 148 82 132 C64 142 46 126 54 110 C36 104 36 82 54 76 C44 58 60 40 78 48 C82 34 92 28 100 30 Z"/><circle cx="40" cy="60" r="7"/><circle cx="164" cy="56" r="6"/><circle cx="170" cy="130" r="8"/><circle cx="30" cy="140" r="6"/><circle cx="100" cy="170" r="7"/><circle cx="60" cy="30" r="4"/><circle cx="140" cy="22" r="5"/><circle cx="18" cy="96" r="4"/><circle cx="184" cy="96" r="4"/><circle cx="128" cy="160" r="4"/></g></svg>', CRYSTAL = '<svg viewBox="-12 -12 24 24" width="100%" height="100%"><g stroke="#fff" stroke-width="1.4" stroke-linecap="round" fill="none"><path d="M0-11V11M-9.5-5.5 9.5 5.5M-9.5 5.5 9.5-5.5"/><path d="M0-7-3-10M0-7 3-10M0 7-3 10M0 7 3 10M-6-3.5-9.6-2.2M-6-3.5-6.2-7.4M6 3.5 9.6 2.2M6 3.5 6.2 7.4M-6 3.5-9.6 2.2M-6 3.5-6.2 7.4M6-3.5 9.6-2.2M6-3.5 6.2-7.4"/></g></svg>';
     var LINES = ['Ho ho ho! Merry Christmas!', 'Ho ho ho!', 'Ho ho ho! Have you been good this year?', 'Merry Christmas, everyone!', 'Ho ho ho! Crack that code!'];
@@ -824,40 +830,141 @@
       a.classList.remove('xjolt'); void a.offsetWidth; a.classList.add('xjolt');
       setTimeout(function () { a.classList.remove('xjolt'); }, 450);
     }
-    // an elf pops up in a bottom corner and throws a snowball at the screen
-    function snowball() {
-      var left = Math.random() < 0.5, w = window.innerWidth, h = window.innerHeight;
-      var ex = left ? w * 0.12 : w * 0.88, ey = h - 60, tx = rnd(w * 0.24, w * 0.76), ty = rnd(h * 0.22, h * 0.58);
-      add('<span class="xa xa-elf"></span>', 'xf-thrower ' + (left ? 'l' : 'r'), 2100);
-      SFX.play('toss', 0.5);
-      setTimeout(function () {
-        var b = add('', 'xf-ball', 700);
-        if (b.animate) b.animate([
-          { transform: 'translate(' + ex.toFixed(0) + 'px,' + ey.toFixed(0) + 'px) scale(.35)' },
-          { transform: 'translate(' + ((ex + tx) / 2).toFixed(0) + 'px,' + (Math.min(ey, ty) - h * 0.16).toFixed(0) + 'px) scale(.95)', offset: 0.5 },
-          { transform: 'translate(' + tx.toFixed(0) + 'px,' + ty.toFixed(0) + 'px) scale(1.8)' }
-        ], { duration: 620, easing: 'ease-in', fill: 'forwards' });
-        setTimeout(function () {
-          SFX.play('splat');
-          add(SPLAT, 'xf-splat', 3600, 'left:' + tx.toFixed(0) + 'px;top:' + ty.toFixed(0) + 'px;--r:' + rnd(-50, 50).toFixed(0) + 'deg');
-          burst(tx, ty, null, 16, 200, 900);
-          jolt();
-        }, 600);
-      }, 520);
+    var ELF = ['Hello there!', 'Hee hee!', 'Merry Christmas!', 'Have fun!', 'Busy, busy, busy!'];
+    var SNOWMAN = ['Brrr! Lovely weather!', 'Keep your cool!', 'Snow day!', 'Hello! Chilly, isn’t it?'];
+    var DEER = ['Rudolph says hi!', 'Jingle, jingle!', 'Hello from the North Pole!'];
+    var PEEK = ['Peekaboo!', 'Hee hee!', 'Don’t mind me!'];
+    // the painted visitors: a character cut out of the reference paintings. The outer box travels (Web Animations,
+    // transforms only, so it stays smooth on a phone); the inner one bobs, rocks or wobbles.
+    function actor(kind, cls, ms, inner, style) {
+      return add('<div class="xb"><div class="xc xc-' + kind + '">' + (inner || '') + '</div></div>', 'xv ' + cls, ms, style);
     }
-    // Santa's head slides in and says it out loud
-    function santa(text, side) {
-      side = side || pick(['l', 'r', 'b']); text = text || pick(LINES);
-      add('<div class="xf-face" role="img" aria-label="Santa"></div><div class="xf-bubble">' + esc(text) + '</div>', 'xf-santa ' + side, 4300);
+    function move(el, frames, ms) { if (el.animate) el.animate(frames, { duration: ms, fill: 'both' }); }
+    // a speech bubble that pops up next to a visitor and fades before it leaves
+    function say(el, text, at, until) {
+      if (!text) return;
+      var b = document.createElement('div');
+      b.className = 'xf-bubble sm'; b.textContent = text; b.style.animationDelay = (at / 1000).toFixed(2) + 's';
+      el.appendChild(b);
+      if (b.animate) b.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, delay: until, fill: 'forwards' });
+    }
+    function side() { return Math.random() < 0.5 ? 'l' : 'r'; }
+    // the waving elf pops up in a bottom corner (the edges of the painting stay off screen)
+    function elfPop(text, sd) {
+      sd = sd || side();
+      var T = 3900, el = actor('elf', 'xv-elf wave ' + sd + (sd === 'r' ? ' xflip' : ''), T);
+      move(el, [
+        { transform: 'translateY(104%)', easing: 'cubic-bezier(.2,1.3,.45,1)' },
+        { transform: 'translateY(4%)', offset: 0.17 },
+        { transform: 'translateY(4%)', offset: 0.84, easing: 'cubic-bezier(.55,0,.85,.4)' },
+        { transform: 'translateY(105%)' }
+      ], T);
+      say(el, text || pick(ELF), 600, T * 0.84 - 500);
+      SFX.play('pop');
+    }
+    // a snowball flies from (x0, y0) at the screen and splats at (x, y); "from" names who threw it
+    function throwAt(x0, y0, x, y, from) {
+      var h = window.innerHeight, b = add('', 'xf-ball', 720);
+      move(b, [
+        { transform: 'translate(' + x0.toFixed(0) + 'px,' + y0.toFixed(0) + 'px) scale(.4) rotate(0deg)', easing: 'cubic-bezier(.3,.5,.6,1)' },
+        { transform: 'translate(' + ((x0 + x) / 2).toFixed(0) + 'px,' + (Math.min(y0, y) - h * 0.14).toFixed(0) + 'px) scale(.95) rotate(220deg)', offset: 0.5, easing: 'cubic-bezier(.4,0,.8,.5)' },
+        { transform: 'translate(' + x.toFixed(0) + 'px,' + y.toFixed(0) + 'px) scale(1.9) rotate(420deg)' }
+      ], 620);
+      setTimeout(function () {
+        SFX.play('splat');
+        add('', 'xf-splat', 3600, 'left:' + x.toFixed(0) + 'px;top:' + y.toFixed(0) + 'px;--r:' + rnd(-50, 50).toFixed(0) + 'deg');
+        burst(x, y, null, 16, 200, 900);
+        jolt();
+        if (from) add(esc('from ' + from), 'xf-tag', 3400, 'left:' + x.toFixed(0) + 'px;top:' + (y + 78).toFixed(0) + 'px');
+      }, 600);
+    }
+    // the elf pops up in a bottom corner, winds up and throws a snowball at the screen
+    function snowball() {
+      var sd = side(), T = 2800, a = sd === 'l' ? 1 : -1, w = window.innerWidth, h = window.innerHeight;
+      var el = actor('elf', 'xv-elf ' + sd + (sd === 'r' ? ' xflip' : ''), T);
+      move(el, [
+        { transform: 'translateY(104%)', easing: 'cubic-bezier(.2,1.25,.45,1)' },
+        { transform: 'translateY(6%) rotate(0deg)', offset: 0.16 },
+        { transform: 'translateY(9%) rotate(' + (-7 * a) + 'deg)', offset: 0.25, easing: 'cubic-bezier(.5,0,.3,1)' },
+        { transform: 'translateY(2%) rotate(' + (6 * a) + 'deg)', offset: 0.31 },
+        { transform: 'translateY(6%) rotate(0deg)', offset: 0.42 },
+        { transform: 'translateY(6%) rotate(0deg)', offset: 0.8, easing: 'cubic-bezier(.55,0,.85,.4)' },
+        { transform: 'translateY(105%) rotate(0deg)' }
+      ], T);
+      SFX.play('toss', 0.8);
+      setTimeout(function () {
+        var r = el.getBoundingClientRect(), hx = sd === 'l' ? r.left + r.width * 0.86 : r.right - r.width * 0.86;
+        throwAt(hx, r.top + r.height * 0.4, rnd(w * 0.25, w * 0.75), rnd(h * 0.22, h * 0.55));
+      }, 820);
+    }
+    // Santa slides in and says it out loud
+    function santa(text, sd) {
+      sd = sd || pick(['l', 'r', 'b']); text = text || pick(LINES);
+      add('<div class="xf-face" role="img" aria-label="Santa"></div><div class="xf-bubble">' + esc(text) + '</div>', 'xf-santa ' + sd, 4300);
       var d = SFX.voice(text);
       SFX.duck(d ? d + 0.8 : 3.2); SFX.play('hohoho', 0.15);
     }
-    function parade(kind) {
-      var elves = kind === 'elves', top = !elves && Math.random() < 0.5;
-      var html = elves ? '<span class="xa-band xa-elfband"></span>'
-        : '<span class="xa-band xa-deerband"></span>';
-      add(html, 'xf-parade ' + (elves ? 'elves' : 'deer') + (top ? ' top' : ''), 6600);
-      SFX.play(elves ? 'march' : 'parade');
+    // the snowman shuffles in from a bottom corner, wobbles and says hello
+    function snowman(text, sd) {
+      sd = sd || side();
+      var T = 4700, dx = sd === 'l' ? '-26%' : '26%', el = actor('snowman', 'xv-snow ' + sd + (sd === 'r' ? ' xflip' : ''), T);
+      move(el, [
+        { transform: 'translate(' + dx + ',100%)', easing: 'cubic-bezier(.25,.9,.4,1.04)' },
+        { transform: 'translate(0,3%)', offset: 0.2 },
+        { transform: 'translate(0,3%)', offset: 0.82, easing: 'cubic-bezier(.55,0,.85,.45)' },
+        { transform: 'translate(' + dx + ',102%)' }
+      ], T);
+      say(el, text || pick(SNOWMAN), 950, T * 0.82 - 600);
+      SFX.play('brr');
+    }
+    // Rudolph walks in, stops, his nose glows, and he walks on
+    function rudolph(text) {
+      var ltr = Math.random() < 0.5, T = 6600, w = window.innerWidth;
+      var el = actor('deer', 'xv-deer walk' + (ltr ? '' : ' xflip'), T, '<i class="xglow"></i>');
+      var ew = el.offsetWidth, x0 = ltr ? -ew - 10 : w + 10, x1 = ltr ? w * 0.12 : w * 0.88 - ew, x2 = ltr ? w + 10 : -ew - 10;
+      move(el, [
+        { transform: 'translateX(' + x0.toFixed(0) + 'px)', easing: 'cubic-bezier(.25,.45,.45,1)' },
+        { transform: 'translateX(' + x1.toFixed(0) + 'px)', offset: 0.27 },
+        { transform: 'translateX(' + x1.toFixed(0) + 'px)', offset: 0.66, easing: 'cubic-bezier(.55,0,.75,.75)' },
+        { transform: 'translateX(' + x2.toFixed(0) + 'px)' }
+      ], T);
+      setTimeout(function () { el.classList.remove('walk'); el.classList.add('glow'); SFX.play('peek'); }, T * 0.27);
+      setTimeout(function () { el.classList.remove('glow'); el.classList.add('walk'); }, T * 0.66);
+      say(el, text || pick(DEER), T * 0.27 + 250, T * 0.66 - 450);
+    }
+    // the reindeer team trots along the bottom, or flies across the sky with a trail of sparkles
+    function team(sky) {
+      if (sky === undefined) sky = Math.random() < 0.45;
+      var T = sky ? 6000 : 7600, w = window.innerWidth;
+      var el = actor('team', 'xv-team walk' + (sky ? ' sky' : ''), T), ew = el.offsetWidth;
+      move(el, sky ? [
+        { transform: 'translate(' + (-ew - 10) + 'px,50px) rotate(-7deg)' },
+        { transform: 'translate(' + (w * 0.5 - ew * 0.5).toFixed(0) + 'px,-6px) rotate(-3deg)', offset: 0.5 },
+        { transform: 'translate(' + (w + 10) + 'px,-64px) rotate(-9deg)' }
+      ] : [{ transform: 'translateX(' + (-ew - 10) + 'px)' }, { transform: 'translateX(' + (w + 10) + 'px)' }], T);
+      if (sky) {
+        var n = 0, iv = setInterval(function () {
+          if (!el.parentNode || n++ > 24) { clearInterval(iv); return; }
+          var r = el.getBoundingClientRect();
+          if (r.right > 0 && r.left < w) burst(r.left + r.width * 0.08, r.top + r.height * 0.62, ['✦', '✧'], 2, 40, 900);
+        }, 220);
+      }
+      SFX.play('parade');
+    }
+    // the ginger elf leans in from the side of the screen
+    function elfPeek(text, sd) {
+      sd = sd || side();
+      var T = 3700, a = sd === 'l' ? 1 : -1, el = actor('head', 'xv-head ' + sd + (sd === 'r' ? ' xflip' : ''), T, '', 'top:' + rnd(24, 50).toFixed(0) + '%');
+      move(el.firstChild, [
+        { transform: 'translateX(' + (-96 * a) + 'px) rotate(' + (18 * a) + 'deg)', easing: 'cubic-bezier(.25,1.25,.5,1)' },
+        { transform: 'translateX(0) rotate(' + (60 * a) + 'deg)', offset: 0.2 },
+        { transform: 'translateX(0) rotate(' + (52 * a) + 'deg)', offset: 0.38, easing: 'ease-in-out' },
+        { transform: 'translateX(0) rotate(' + (60 * a) + 'deg)', offset: 0.56, easing: 'ease-in-out' },
+        { transform: 'translateX(0) rotate(' + (57 * a) + 'deg)', offset: 0.8, easing: 'cubic-bezier(.55,0,.85,.45)' },
+        { transform: 'translateX(' + (-96 * a) + 'px) rotate(' + (18 * a) + 'deg)' }
+      ], T);
+      say(el, text || pick(PEEK), 700, T * 0.8 - 500);
+      SFX.play('pop');
     }
     function presents(n) {
       for (var i = 0; i < (n || 24); i++) {
@@ -866,11 +973,62 @@
       }
     }
     function gust() { add('', 'xf-gust', 3100); SFX.play('gust'); }
-    function peek(ch, text) {
-      var side = pick(['l', 'r']);
-      add('<div class="xf-pk">' + ch + '</div>' + (text ? '<div class="xf-bubble sm">' + esc(text) + '</div>' : ''), 'xf-peek ' + side, 3100);
+    // when a guess is handed over, a present is tossed across the screen with a trail of sparkles
+    function dash() {
+      if (!on() || reduced) return;
+      var w = window.innerWidth, h = window.innerHeight, a = Math.random() < 0.5 ? 1 : -1, y = rnd(h * 0.3, h * 0.6), T = 1250;
+      var el = add('', 'xv-gift', T), x0 = a > 0 ? -70 : w + 10, x2 = a > 0 ? w + 10 : -70;
+      move(el, [
+        { transform: 'translate(' + x0 + 'px,' + y.toFixed(0) + 'px) rotate(' + (-35 * a) + 'deg)', easing: 'cubic-bezier(.3,.55,.6,1)' },
+        { transform: 'translate(' + (w / 2 - 29).toFixed(0) + 'px,' + (y - h * 0.15).toFixed(0) + 'px) rotate(0deg)', offset: 0.5, easing: 'cubic-bezier(.4,0,.7,.45)' },
+        { transform: 'translate(' + x2 + 'px,' + y.toFixed(0) + 'px) rotate(' + (35 * a) + 'deg)' }
+      ], T);
+      [0.25, 0.45, 0.65, 0.85].forEach(function (f) {
+        setTimeout(function () { var r = el.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, ['✦', '✧'], 3, 50, 800); }, T * f);
+      });
+      SFX.play('dash');
     }
-    function dash() { if (!on()) return; add('<span class="xa xa-deer"></span><span class="gift xa xa-gift"></span>', 'xf-dash', 1400, 'top:' + rnd(28, 62).toFixed(0) + '%'); SFX.play('dash'); }
+    // ---------- the snowball fight between phones ----------
+    // someone threw a snowball at this screen, or made it snow on it
+    function hit(k, from) {
+      if (!on() || reduced) return;
+      var w = window.innerWidth, h = window.innerHeight;
+      if (k === 'ball') {
+        var l = Math.random() < 0.5;
+        SFX.play('toss');
+        throwAt(l ? -30 : w + 30, h * 0.92, rnd(w * 0.3, w * 0.7), rnd(h * 0.28, h * 0.5), from);
+        return;
+      }
+      var T = 9000, s = '';
+      for (var i = 0; i < 150; i++) {        // big flakes are near: they fall faster
+        var sz = rnd(4, 19);
+        s += '<i style="--x:' + rnd(-4, 100).toFixed(1) + '%;--s:' + sz.toFixed(1) + 'px;--o:' + (sz > 12 ? 0.95 : rnd(0.55, 0.9)).toFixed(2) + ';--d:' + (5.6 - sz * 0.17 + rnd(-0.4, 0.4)).toFixed(2) + 's;--dl:' + rnd(0, 5.2).toFixed(2) + 's;--dx:' + rnd(-50, 70).toFixed(0) + 'px"></i>';
+      }
+      add(s, 'xf-snow', T);
+      move(add('', 'xf-frost', T), [{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 1, offset: 0.82 }, { opacity: 0 }], T);
+      move(add('', 'xf-drift', T), [
+        { transform: 'translateY(100%)', easing: 'cubic-bezier(.3,.1,.6,1)' },
+        { transform: 'translateY(0)', offset: 0.64 },
+        { transform: 'translateY(0)', offset: 0.84, easing: 'ease-in' },
+        { transform: 'translateY(104%)' }
+      ], T);
+      SFX.play('snowfall');
+    }
+    // this phone threw one: the snowball flies off up the screen, or a puff of snow drifts away
+    function out(k) {
+      if (!on() || reduced) return;
+      var w = window.innerWidth, h = window.innerHeight;
+      if (k === 'ball') {
+        move(add('', 'xf-ball', 900), [
+          { transform: 'translate(' + (w * 0.5).toFixed(0) + 'px,' + (h + 30).toFixed(0) + 'px) scale(1.7) rotate(0deg)', easing: 'cubic-bezier(.15,.6,.4,1)' },
+          { transform: 'translate(' + rnd(w * 0.3, w * 0.7).toFixed(0) + 'px,' + (h * 0.1).toFixed(0) + 'px) scale(.22) rotate(-460deg)' }
+        ], 820);
+        SFX.play('toss');
+      } else {
+        for (var i = 0; i < 3; i++) setTimeout(function () { burst(rnd(w * 0.3, w * 0.7), h * 0.84, null, 14, 230, 1300); }, i * 170);
+        SFX.play('snowfall');
+      }
+    }
     // big six-armed snowflakes drifting in front of everything
     function crystals() {
       if (document.getElementById('xcrys')) return;
@@ -882,10 +1040,12 @@
       c.innerHTML = s; document.body.appendChild(c);
     }
     // every so often something Christmassy happens, except during the big scripted moments
-    var EVENTS = [[snowball, 30], [function () { santa(); }, 26], [function () { parade('deer'); }, 18], [function () { parade('elves'); }, 14], [gust, 12]];
+    var EVENTS = [[snowball, 18], [function () { santa(); }, 17], [function () { elfPop(); }, 15], [function () { snowman(); }, 13], [function () { rudolph(); }, 13],
+      [function () { elfPeek(); }, 11], [function () { team(); }, 9], [gust, 4]];
     var CALM = { intro: 1, reveal: 1, final: 1, bdone: 1 };
-    function schedule(ms) { clearTimeout(timer); timer = setTimeout(tick, ms || rnd(16000, 30000)); }
+    function schedule(ms) { clearTimeout(timer); timer = setTimeout(tick, ms || rnd(13000, 24000)); }
     function tick() {
+      if (Date.now() - lastTap < 5000) { schedule(rnd(3000, 6000)); return; }    // visitors wait until nobody is busy tapping
       if (on() && !reduced && document.visibilityState === 'visible' && !L.sheet && !CALM[kind(L.prevKey || '')] && !document.getElementById('splash')) {
         crystals();
         var total = 0, r;
@@ -916,21 +1076,23 @@
         else setTimeout(snowball, 500);
       } else if (b === 'final') {
         setTimeout(function () { presents(34); }, 600);
-        setTimeout(function () { parade('deer'); }, 1800);
+        setTimeout(function () { team(true); }, 1800);
         setTimeout(function () { santa('Ho ho ho! Merry Christmas!', 'b'); }, 2600);
-      } else if (b === 'between') setTimeout(function () { parade('elves'); }, 900);
-      else if (b === 'lobby' && a === 'hostwait') peek('<i class="xa xa-elf"></i>', 'A new elf!');
+      } else if (b === 'between') setTimeout(function () { elfPop(pick(['Ready for more?', 'Next round!', 'Hee hee!'])); }, 900);
+      else if (b === 'lobby' && a === 'hostwait') elfPop('A new elf!');
     }
-    document.addEventListener('pointerdown', function (e) { if (on() && !reduced) burst(e.clientX, e.clientY, null, 7, 60, 650); }, { passive: true });
+    document.addEventListener('pointerdown', function (e) { lastTap = Date.now(); if (on() && !reduced) burst(e.clientX, e.clientY, null, 7, 60, 650); }, { passive: true });
     // ?xmasdemo shows each visitor on demand (window.cbXmas); ?xmasdemo=loop plays them one after another
     if (/[?&]xmasdemo/.test(location.search)) {
-      window.cbXmas = { santa: santa, snowball: snowball, parade: parade, presents: presents, gust: gust, peek: peek, dash: dash };
+      window.cbXmas = { santa: santa, snowball: snowball, elfPop: elfPop, snowman: snowman, rudolph: rudolph, team: team, elfPeek: elfPeek, presents: presents, gust: gust, dash: dash, hit: hit, out: out };
       if (/[?&]xmasdemo=loop/.test(location.search)) {
-        var demo = [function () { santa('Ho ho ho! Merry Christmas!', 'r'); }, snowball, function () { parade('deer'); }, function () { parade('elves'); }, gust, function () { presents(24); }, function () { peek('<i class="xa xa-deer"></i>', 'Rudolph says hi!'); }, function () { santa('Ho ho ho!', 'l'); }, snowball], di = 0;
+        var demo = [function () { santa('Ho ho ho! Merry Christmas!', 'r'); }, snowball, function () { elfPop(); }, function () { snowman(); }, function () { rudolph(); },
+          function () { elfPeek(); }, function () { team(false); }, function () { team(true); }, function () { hit('ball', 'Anna'); }, function () { hit('snow', 'Anna'); }, dash,
+          function () { presents(24); }, gust], di = 0;
         setInterval(function () { if (!document.getElementById('splash') && on()) { crystals(); demo[di++ % demo.length](); } }, 5000);
       }
     }
-    return { cue: cue, santa: santa, snowball: snowball, parade: parade, presents: presents, gust: gust, dash: dash, peek: peek, crystals: crystals };
+    return { cue: cue, santa: santa, snowball: snowball, presents: presents, gust: gust, dash: dash, crystals: crystals, hit: hit, out: out };
   })();
 
   // ---------- host networking ----------
@@ -1018,6 +1180,7 @@
       if (msg.t === 'ping') { try { c.send({ t: 'pong' }); } catch (e) {} return; }
       if (msg.t === 'gone' || msg.t === 'bye') { delete H.conns[me]; try { c.close(); } catch (e) {} hostGone(me, msg.t === 'bye'); return; }
       if (msg.t === 'act') { if (reduce(G, me, msg.a)) hostPublish(); else hostSendState(me); }
+      if (msg.t === 'fx') hostFx(me, msg.k, String(msg.to || ''));
     });
     c.on('close', function () {
       var pid = c.__pid;
@@ -1040,6 +1203,38 @@
     L.G = viewFor(H.G, 'host');
     onState();
     render();
+  }
+  // a snowball (or a snow shower) for another player: the host passes it on, or catches it
+  function hostFx(from, k, to) {
+    var G = H.G, now = Date.now();
+    if (!G || !G.rules || G.rules.style !== 'xmas' || (k !== 'ball' && k !== 'snow') || to === from || !G.players[to] || !G.players[from]) return;
+    H.fxAt = H.fxAt || {};
+    if (now - (H.fxAt[from] || 0) < 1200) return;      // a snowball fight, not a flood
+    H.fxAt[from] = now;
+    if (to === 'host') fxIn(k, from);
+    else { var c = H.conns[to]; if (c && c.open) { try { c.send({ t: 'fx', k: k, from: from }); } catch (e) {} } }
+  }
+  function fxSend(k) {
+    var ts = fxTargets(), to = fxTarget(ts), now = Date.now(), x;
+    if (!to || (k !== 'ball' && k !== 'snow')) return;
+    L.fxNext = L.fxNext || {};
+    if (now < (L.fxNext[k] || 0)) { L.sheet = null; toast(k === 'ball' ? 'Packing another snowball…' : 'The snow clouds are still gathering…'); return; }
+    L.fxNext[k] = now + (k === 'ball' ? 2500 : 8000);
+    L.sheet = null; L.fxWho = to;
+    if (L.role === 'host') hostFx('host', k, to);
+    else if (C.conn && C.conn.open) { try { C.conn.send({ t: 'fx', k: k, to: to }); } catch (e) {} }
+    XFX.out(k);
+    x = (L.G.players[to] && L.G.players[to].name) || 'them';
+    toast(k === 'ball' ? 'Snowball on its way to ' + x + '!' : 'Let it snow on ' + x + '!');
+  }
+  function fxIn(k, from) {
+    if (k !== 'ball' && k !== 'snow') return;
+    var x = L.G && L.G.players && L.G.players[from], name = (x && x.name) || 'Someone';
+    if (x) { L.fxFrom = from; L.fxWho = from; }
+    L.fxHitAt = Date.now();
+    XFX.hit(k, name);
+    toast(k === 'ball' ? name + ' threw a snowball at you!' : name + ' made it snow on you!', 3200);
+    setTimeout(render, 4100);     // the header's snowball stops wiggling
   }
   setInterval(function () {
     if (L.role !== 'host') return;
@@ -1104,6 +1299,8 @@
       } else if (msg.t === 'bye' || msg.t === 'kicked') {
         guestStop(); store.del(LS.guest); L.role = null; L.screen = 'welcome'; L.conn = 'idle'; L.G = null;
         toast(msg.t === 'bye' ? 'The host ended the game' : 'The host removed you from the game');
+      } else if (msg.t === 'fx') {
+        fxIn(msg.k, msg.from);
       } else if (msg.t === 'full') {
         guestFail(msg.reason === 'started' ? 'That game has already started. Ask the host to tap Play again so you can join the next one.' : 'That game is full (' + MAX_PLAYERS + ' players).');
       }
@@ -1239,9 +1436,23 @@
     }
     return '<div class="pill" aria-label="Your score" style="flex:none"><span class="peg ' + tok(me()) + '"></span>' + fmt(G.scores[me()]) + '<span class="dim">#' + rankOf(me()) + '</span></div>';
   }
-  function roleChip(isMaker) { return isMaker ? '<span class="chip brass"><span class="tx xa xa-santa"></span>CODEMAKER</span>' : '<span class="chip pc"><span class="tx xa xa-elf"></span>CODEBREAKER</span>'; }
+  function roleChip(isMaker) { return isMaker ? '<span class="chip brass"><span class="tx xa xa-santa"></span><span class="ctx">CODEMAKER</span></span>' : '<span class="chip pc"><span class="tx xa xa-elf"></span><span class="ctx">CODEBREAKER</span></span>'; }
   function helpBtn() { return '<button data-a="rules" aria-label="How to play" style="width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.08);font:700 16px Inter,sans-serif;color:var(--ink);flex:none">?</button>'; }
-  function gameHdr(left) { return '<div class="hdr"><div class="hl" style="white-space:nowrap;font-size:12px;gap:6px">' + left + '</div><div style="display:flex;align-items:center;gap:8px">' + scorePill() + helpBtn() + '</div></div>'; }
+  // ---------- the snowball fight (Christmas style): throw a snowball at another player's screen, or make it snow there ----------
+  function fxTargets() {
+    var G = L.G;
+    if (!G || !G.rules || G.rules.style !== 'xmas' || !G.order) return [];
+    return G.order.filter(function (p) { return p !== me() && G.players[p] && G.players[p].connected !== false; });
+  }
+  function fxTarget(ts) { return ts.indexOf(L.fxWho) >= 0 ? L.fxWho : ts[0]; }
+  function snowBtn() {
+    if (!fxTargets().length) return '';
+    return '<button class="snowbtn' + (Date.now() - (L.fxHitAt || 0) < 4000 ? ' hit' : '') + '" data-a="fxMenu" aria-label="Snowball fight"></button>';
+  }
+  function gameHdr(left) {
+    var sb = snowBtn();
+    return '<div class="hdr' + (sb ? ' fxon' : '') + '"><div class="hl" style="white-space:nowrap;font-size:12px;gap:6px">' + left + '</div><div style="display:flex;align-items:center;gap:8px">' + scorePill() + sb + helpBtn() + '</div></div>';
+  }
   function connBanner() {
     var G = L.G;
     if (!G) return '';
@@ -1802,6 +2013,19 @@
       '<div style="display:flex;gap:10px;margin-top:12px"><button class="btn btn-p sm" data-a="tipOk" data-t="' + id + '">Got it</button><button class="btn btn-g sm" style="width:auto;padding:0 14px;flex:none" data-a="tipsOff">Hide tips</button></div></div>';
   }
   function sheetHtml() {
+    if (L.sheet === 'fx') {
+      var ts = fxTargets(), to = fxTarget(ts);
+      if (!to) return '';
+      var back = L.fxFrom === to && Date.now() - (L.fxHitAt || 0) < 30000, one = ts.length === 1;
+      return '<div class="sheetbg" data-a="closeSheet"><div class="sheet fxsheet" role="dialog" aria-modal="true" aria-label="Snowball fight" data-stop="1"><h2 class="disp">Snowball fight</h2>' +
+        (one ? '<p>It lands on ' + nm(to) + '’s screen. Just for fun: it doesn’t change the game.</p>'
+          : '<p>Who gets it? It lands on their screen. Just for fun: it doesn’t change the game.</p><div class="segs">' + ts.map(function (p) {
+            return '<button class="seg' + (p === to ? ' on' : '') + '" data-a="fxWho" data-p="' + p + '" aria-pressed="' + (p === to) + '">' + nm(p) + '</button>';
+          }).join('') + '</div>') +
+        '<div style="display:grid;gap:14px;margin-top:4px"><button class="btn btn-p fxbtn" data-a="fxSend" data-k="ball"><i></i>' + (back ? 'Throw one back' : one ? 'Throw a snowball at ' + nm(to) : 'Throw a snowball') + '</button>' +
+        '<button class="btn btn-g fxbtn" data-a="fxSend" data-k="snow"><i class="fl"></i>Let it snow' + (one ? ' on ' + nm(to) : '') + '</button></div>' +
+        '<button class="linkbtn" style="width:100%;margin-top:8px" data-a="closeSheet">Not now</button></div></div>';
+    }
     var G = L.G;
     if (L.sheet === 'rules') {
       return '<div class="sheetbg" data-a="closeSheet"><div class="sheet" role="dialog" aria-modal="true" aria-label="How to play" data-stop="1"><h2 class="disp">How to play</h2><ol>' +
@@ -1988,6 +2212,9 @@
     localStyle: function (d) { store.set(LS.style, STYLE_NAMES[d.v] ? d.v : 'noir'); render(); },
     invite: function () { L.sheet = 'invite'; render(); },
     closeSheet: function () { L.sheet = null; render(); },
+    fxMenu: function () { if (fxTargets().length) { L.sheet = 'fx'; render(); } },
+    fxWho: function (d) { L.fxWho = d.p; render(); },
+    fxSend: function (d) { fxSend(d.k); },
     tipOk: function (d) { var t = store.get(LS.tips) || {}; t.seen = t.seen || {}; t.seen[d.t] = true; store.set(LS.tips, t); render(); },
     tipsOff: function () { var t = store.get(LS.tips) || {}; t.off = true; store.set(LS.tips, t); render(); toast('Tips hidden. Tap ? to read the rules.'); },
     tipsOn: function () { store.set(LS.tips, {}); L.sheet = null; render(); toast('Tips are back on'); },
@@ -2047,7 +2274,7 @@
   };
   // Sounds for taps; pegs, key pegs and screen changes get theirs from cues().
   var TAPS = { host: 'tap', resume: 'tap', rejoin: 'tap', gojoin: 'tap', home: 'tap', join: 'tap', cancelJoin: 'tap', rules: 'tap', invite: 'tap', closeSheet: 'tap', tipOk: 'tap', tipsOff: 'tap', tipsOn: 'tap',
-    localStyle: 'tap', token: 'pick', ready: 'tap', unready: 'tap', toSides: 'tap', toLobby: 'tap', firstMaker: 'tap', toss: 'shuffle', rule: 'tap', toggle: 'tap', agree: 'tap', start: 'tap',
+    localStyle: 'tap', fxMenu: 'tap', fxWho: 'pick', token: 'pick', ready: 'tap', unready: 'tap', toSides: 'tap', toLobby: 'tap', firstMaker: 'tap', toss: 'shuffle', rule: 'tap', toggle: 'tap', agree: 'tap', start: 'tap',
     introDone: 'tap', unsecret: 'lift', randomSecret: 'shuffle', pick: 'pick', clearRow: 'lift', handOver: 'whoosh', hintMenu: 'tap', watch: 'tap', unkey: 'lift', clearKeys: 'lift',
     handBack: 'whoosh', revealDone: 'tap', nextReady: 'tap', rematch: 'shuffle', leave: 'tap', copy: 'tap', share: 'tap' };
   function focusCode() { setTimeout(function () { var el = document.getElementById('code-in'); if (el) { try { el.focus(); } catch (e) {} } }, 50); }
