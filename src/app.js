@@ -415,7 +415,7 @@
       try {
         if (!ctx && !build()) return;
         if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume();
-        room();
+        room(); load();
         if (musicOn()) start();
       } catch (e) {}
     }
@@ -554,6 +554,69 @@
       last[name] = now; sfx(name)();
     }
 
+    // ---------- recorded sounds (src/sounds.js): real instrument notes for the music, and Santa's voice ----------
+    var SM = {}, VO = {}, IB = {}, loaded = false;
+    var PAN = { mbox: 0.2, clar: -0.25, bass: 0, pizz: -0.18, str: 0.12, jingle: 0.32, piano: -0.22, vibes: 0.3, brush: 0.1, swirl: 0.1, ride: 0.3 };
+    function decode(b64, done) {
+      try {
+        var bin = atob(b64), u = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+        ctx.decodeAudioData(u.buffer, function (b) {
+          // an MP3 opens with a few milliseconds of silence: start every sound where it really begins
+          var d = b.getChannelData(0), pk = 0, j;
+          for (j = 0; j < d.length; j++) if (Math.abs(d[j]) > pk) pk = Math.abs(d[j]);
+          for (j = 0; j < d.length && Math.abs(d[j]) < pk * 0.02; j++);
+          done({ buf: b, off: Math.max(0, j - 16) / b.sampleRate });
+        }, function () {});
+      } catch (e) {}
+    }
+    function load() {
+      if (loaded || !ctx || !window.SOUNDS) return;
+      loaded = true;
+      var S = window.SOUNDS;
+      Object.keys(S.inst).forEach(function (k) {
+        var o = SM[k] = { roots: S.inst[k].roots, bufs: [] };
+        S.inst[k].data.forEach(function (b64, i) { decode(b64, function (r) { o.bufs[i] = r; }); });
+      });
+      Object.keys(S.voice).forEach(function (line) { decode(S.voice[line], function (r) { VO[line] = r; }); });
+    }
+    function ibus(name) {
+      if (IB[name]) return IB[name];
+      var g = ctx.createGain(), p = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+      if (p) { p.pan.value = PAN[name] || 0; g.connect(p); p.connect(mBus); } else g.connect(mBus);
+      return (IB[name] = g);
+    }
+    // one recorded note: the nearest recorded pitch, retuned. Returns false until that instrument has loaded (callers then synthesise it).
+    function inst(name, t, note, vol, dur, rel) {
+      var I = SM[name], k = -1, best = 99, i;
+      if (!I) return false;
+      for (i = 0; i < I.roots.length; i++) if (I.bufs[i] && Math.abs(note - I.roots[i]) < best) { best = Math.abs(note - I.roots[i]); k = i; }
+      if (k < 0) return false;
+      var r = I.bufs[k], src = ctx.createBufferSource(), g = ctx.createGain(), rate = Math.pow(2, (note - I.roots[k]) / 12);
+      var end = t + (r.buf.duration - r.off) / rate;
+      src.buffer = r.buf; src.playbackRate.value = rate;
+      g.gain.setValueAtTime(vol, t);
+      if (dur && t + dur < end) { rel = rel || 0.07; g.gain.setValueAtTime(vol, t + dur); g.gain.setTargetAtTime(0.0001, t + dur, rel); end = Math.min(end, t + dur + rel * 7); }
+      src.connect(g); g.connect(ibus(name)); src.start(t, r.off); src.stop(end + 0.02);
+      return true;
+    }
+    function hv() { return 0.86 + Math.random() * 0.26; }  // no player hits two notes exactly as hard
+    // Santa's recorded voice. Returns how long the line lasts (0 when sound is off or the line has no recording).
+    function voice(line, tries) {
+      if (!on() || !ctx) return 0;
+      var r = VO[line];
+      if (!r || ctx.state !== 'running') {
+        // the recordings decode right after the first tap: wait a moment for them rather than stay silent
+        if (window.SOUNDS && window.SOUNDS.voice[line] && (tries || 0) < 12) { setTimeout(function () { voice(line, (tries || 0) + 1); }, 150); return 3; }
+        return 0;
+      }
+      var src = ctx.createBufferSource(), g = ctx.createGain(), wet = ctx.createGain();
+      src.buffer = r.buf; g.gain.value = 0.45; wet.gain.value = 0.12;
+      src.connect(g); g.connect(master); g.connect(wet); wet.connect(rev);
+      src.start(ctx.currentTime + 0.03, r.off);
+      return r.buf.duration - r.off;
+    }
+
     // ---------- music: two small bands that play for as long as the game is open, written as step patterns ----------
     var M = { timer: null, theme: '', step: 0, next: 0, scene: 'menu', duckUntil: 0 };
     function mid(n) { return 440 * Math.pow(2, (n - 69) / 12); }
@@ -583,16 +646,21 @@
       var bar = Math.floor(s / 8) % 8, e = s % 8, chorus = Math.floor(s / 64), beat = spb * 2, tt = t + (e % 2 ? spb * 0.34 : 0);
       if (e % 2 === 0) {
         var n = NOIR.bass[bar][e / 2] + 12;
-        mv(t, { type: 'triangle', f: mid(n), dur: beat * 0.95, vol: 0.3, a: 0.008 });
-        mv(t, { type: 'sawtooth', f: mid(n), dur: beat * 0.55, vol: 0.06, cut: 1500, cut1: 280 });
-        mn(t, { ft: 'bandpass', f: 4200, q: 0.5, dur: beat * 0.9, vol: 0.016, a: beat * 0.45 });
+        if (!inst('bass', t, n, 0.44 * hv(), beat * 0.95, 0.05)) {
+          mv(t, { type: 'triangle', f: mid(n), dur: beat * 0.95, vol: 0.3, a: 0.008 });
+          mv(t, { type: 'sawtooth', f: mid(n), dur: beat * 0.55, vol: 0.06, cut: 1500, cut1: 280 });
+        }
+        if (!inst('swirl', t, 40, 0.07 * hv(), beat * 0.9, 0.08)) mn(t, { ft: 'bandpass', f: 4200, q: 0.5, dur: beat * 0.9, vol: 0.016, a: beat * 0.45 });
       }
-      if (e === 7 && bar % 2 === 1) mv(tt, { type: 'triangle', f: mid(NOIR.bass[(bar + 1) % 8][0] + 13), dur: spb * 0.5, vol: 0.1 });
-      if (e !== 1 && e !== 5) mn(e % 2 ? tt : t, { f: 7200, dur: e % 2 ? 0.12 : 0.34, vol: e % 2 ? 0.03 : 0.055 });
-      if (e === 2 || e === 6) mn(t, { ft: 'bandpass', f: 2500, q: 0.6, dur: 0.24, vol: 0.085 });
-      if (e === 0 || e === 3) NOIR.chords[bar].forEach(function (c, i) { mv(e === 3 ? tt : t, { type: i % 2 ? 'triangle' : 'sine', f: mid(c), dur: e === 0 ? beat * 1.4 : beat * 0.9, vol: 0.04, a: 0.012 }); });
+      if (e === 7 && bar % 2 === 1) { var gn = NOIR.bass[(bar + 1) % 8][0] + 13; if (!inst('bass', tt, gn, 0.2 * hv(), spb * 0.5, 0.04)) mv(tt, { type: 'triangle', f: mid(gn), dur: spb * 0.5, vol: 0.1 }); }
+      if (e !== 1 && e !== 5 && !inst('ride', e % 2 ? tt : t, 51, (e % 2 ? 0.05 : 0.085) * hv())) mn(e % 2 ? tt : t, { f: 7200, dur: e % 2 ? 0.12 : 0.34, vol: e % 2 ? 0.03 : 0.055 });
+      if (e === 2 || e === 6) { if (!inst('brush', t, 39, 0.16 * hv())) mn(t, { ft: 'bandpass', f: 2500, q: 0.6, dur: 0.24, vol: 0.085 }); inst('brush', t, 44, 0.08); }
+      if (e === 0 || e === 3) NOIR.chords[bar].forEach(function (c, i) {
+        var d = e === 0 ? beat * 1.4 : beat * 0.9;
+        if (!inst('piano', (e === 3 ? tt : t) + i * 0.011, c, 0.09 * hv(), d, 0.12)) mv(e === 3 ? tt : t, { type: i % 2 ? 'triangle' : 'sine', f: mid(c), dur: d, vol: 0.04, a: 0.012 });
+      });
       var ln = NOIR.lead[s % 64];
-      if (ln && chorus % 2 === 1) { mv(tt, { f: mid(ln), dur: 1.7, vol: 0.085, a: 0.004 }); mv(tt, { f: mid(ln) * 4.02, dur: 0.3, vol: 0.01 }); }
+      if (ln && chorus % 2 === 1 && !inst('vibes', tt, ln, 0.17 * hv(), 1.7, 0.35)) { mv(tt, { f: mid(ln), dur: 1.7, vol: 0.085, a: 0.004 }); mv(tt, { f: mid(ln) * 4.02, dur: 0.3, vol: 0.01 }); }
     }
     // Hacker: dark synthwave. Four on the floor, rolling bass, a pad, and an arpeggio that comes and goes.
     var HACK = { roots: [45, 41, 36, 43], chords: [[69, 72, 76], [65, 69, 72], [64, 67, 72], [62, 67, 71]] };
@@ -648,19 +716,21 @@
     function xmasStep(s, t) {
       var X = XM.steps[s % XM.steps.length], spb = 60 / X.bpm / 2, ch = XM.CH[X.ch] || XM.CH.C, pass = Math.floor(s / XM.steps.length), waltz = X.bar === 6;
       if (X.n) {
-        mbell(t, mid(X.n), Math.max(0.5, X.len * spb * 1.6), 0.13);
-        if (pass % 2 === 1) mv(t, { type: 'triangle', f: mid(X.n - 12), dur: X.len * spb * 0.95, vol: 0.05, a: 0.03 });
+        if (!inst('mbox', t, X.n, 0.24 * hv())) mbell(t, mid(X.n), Math.max(0.5, X.len * spb * 1.6), 0.13);
+        if (pass % 2 === 1 && !inst('clar', t, X.n - 12, 0.09 * hv(), X.len * spb * 0.95, 0.08)) mv(t, { type: 'triangle', f: mid(X.n - 12), dur: X.len * spb * 0.95, vol: 0.05, a: 0.03 });
       }
       if (X.e % 2 === 0) {
         var b = X.e / 2;
         if (waltz ? b === 0 : b % 2 === 0) {  // oom
           var root = waltz || b === 0 ? ch[0] : ch[1];
-          mv(t, { type: 'triangle', f: mid(root), dur: spb * 1.8, vol: 0.28, a: 0.005 });
-          mv(t, { f: mid(root - 12), dur: spb * 1.6, vol: 0.16 });
-        } else ch[2].forEach(function (n) { mv(t, { type: 'triangle', f: mid(n), dur: spb * 0.7, vol: 0.05, a: 0.004 }); });  // pah
-        sleighbells(t, b === 0 ? 0.11 : 0.07);
-      } else sleighbells(t, 0.035);
-      if (X.e === 0) ch[2].forEach(function (n) { mv(t, { type: 'sawtooth', f: mid(n), det: 6, dur: spb * X.bar * 0.95, vol: 0.012, a: spb * 2, cut: 1400 }); });
+          if (!inst('bass', t, root, 0.32 * hv(), spb * 1.8, 0.06)) {
+            mv(t, { type: 'triangle', f: mid(root), dur: spb * 1.8, vol: 0.28, a: 0.005 });
+            mv(t, { f: mid(root - 12), dur: spb * 1.6, vol: 0.16 });
+          }
+        } else ch[2].forEach(function (n, i) { if (!inst('pizz', t + i * 0.009, n, 0.085 * hv())) mv(t, { type: 'triangle', f: mid(n), dur: spb * 0.7, vol: 0.05, a: 0.004 }); });  // pah
+        if (!inst('jingle', t, 83, (b === 0 ? 0.1 : 0.065) * hv(), 0.16, 0.05)) sleighbells(t, b === 0 ? 0.11 : 0.07);
+      } else if (!inst('jingle', t, 83, 0.035 * hv(), 0.1, 0.04)) sleighbells(t, 0.035);
+      if (X.e === 0) ch[2].forEach(function (n) { if (!inst('str', t, n, 0.05, spb * X.bar * 0.95, 0.3)) mv(t, { type: 'sawtooth', f: mid(n), det: 6, dur: spb * X.bar * 0.95, vol: 0.012, a: spb * 2, cut: 1400 }); });
       return spb;
     }
     function tickMusic() {
@@ -690,7 +760,7 @@
       try { if (document.visibilityState === 'hidden') ctx.suspend(); else if (on() || musicOn()) ctx.resume(); } catch (e) {}
     });
     return {
-      unlock: unlock, play: play, on: on, musicOn: musicOn, duck: duck, scene: scene,
+      unlock: unlock, play: play, on: on, musicOn: musicOn, duck: duck, scene: scene, voice: voice,
       set: function (v) { store.set(LS.sound, !!v); if (v) unlock(); },
       setMusic: function (v) { store.set(LS.music, !!v); if (v) unlock(); else stop(); }
     };
@@ -718,7 +788,7 @@
 
   // ---------- Christmas extras (Christmas style only): snowballs, Santa, reindeer, elves, presents, more snow ----------
   var XFX = (function () {
-    var lay = null, timer = null, voice = null, primed = false, reduced = false;
+    var lay = null, timer = null, reduced = false;
     try { reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
     var SPLAT = '<svg viewBox="0 0 200 200" width="100%" height="100%"><defs><radialGradient id="xsg" cx="45%" cy="40%" r="62%"><stop offset="0" stop-color="#fff"/><stop offset=".72" stop-color="#F1F6FD"/><stop offset="1" stop-color="#C6D6EC"/></radialGradient></defs><g fill="url(#xsg)"><path d="M100 30 C116 32 120 48 134 44 C152 40 158 60 148 72 C166 80 164 102 146 108 C150 126 132 140 116 130 C108 148 88 148 82 132 C64 142 46 126 54 110 C36 104 36 82 54 76 C44 58 60 40 78 48 C82 34 92 28 100 30 Z"/><circle cx="40" cy="60" r="7"/><circle cx="164" cy="56" r="6"/><circle cx="170" cy="130" r="8"/><circle cx="30" cy="140" r="6"/><circle cx="100" cy="170" r="7"/><circle cx="60" cy="30" r="4"/><circle cx="140" cy="22" r="5"/><circle cx="18" cy="96" r="4"/><circle cx="184" cy="96" r="4"/><circle cx="128" cy="160" r="4"/></g></svg>', CRYSTAL = '<svg viewBox="-12 -12 24 24" width="100%" height="100%"><g stroke="#fff" stroke-width="1.4" stroke-linecap="round" fill="none"><path d="M0-11V11M-9.5-5.5 9.5 5.5M-9.5 5.5 9.5-5.5"/><path d="M0-7-3-10M0-7 3-10M0 7-3 10M0 7 3 10M-6-3.5-9.6-2.2M-6-3.5-6.2-7.4M6 3.5 9.6 2.2M6 3.5 6.2 7.4M-6 3.5-9.6 2.2M-6 3.5-6.2 7.4M6-3.5 9.6-2.2M6-3.5 6.2-7.4"/></g></svg>';
     var LINES = ['Ho ho ho! Merry Christmas!', 'Ho ho ho!', 'Ho ho ho! Have you been good this year?', 'Merry Christmas, everyone!', 'Ho ho ho! Crack that code!'];
@@ -779,7 +849,8 @@
     function santa(text, side) {
       side = side || pick(['l', 'r', 'b']); text = text || pick(LINES);
       add('<div class="xf-face">🎅</div><div class="xf-bubble">' + esc(text) + '</div>', 'xf-santa ' + side, 4300);
-      SFX.duck(3.2); SFX.play('hohoho', 0.15); say(text);
+      var d = SFX.voice(text);
+      SFX.duck(d ? d + 0.8 : 3.2); SFX.play('hohoho', 0.15);
     }
     function parade(kind) {
       var elves = kind === 'elves', top = !elves && Math.random() < 0.5;
@@ -809,33 +880,6 @@
         s += '<i style="left:' + rnd(0, 100).toFixed(1) + '%;width:' + rnd(12, 30).toFixed(0) + 'px;height:' + rnd(12, 30).toFixed(0) + 'px;--fd:' + rnd(9, 18).toFixed(1) + 's;--dl:-' + rnd(0, 18).toFixed(1) + 's;--sd:' + rnd(3, 6).toFixed(1) + 's;opacity:' + rnd(0.35, 0.8).toFixed(2) + '">' + CRYSTAL + '</i>';
       }
       c.innerHTML = s; document.body.appendChild(c);
-    }
-    // Santa's voice: the deepest English voice the phone has, pitched down
-    function pickVoice() {
-      if (voice) return voice;
-      try {
-        var en = (window.speechSynthesis.getVoices() || []).filter(function (v) { return /^en/i.test(v.lang); });
-        ['Grandpa', 'Albert', 'Ralph', 'Fred', 'Daniel', 'Arthur', 'Aaron', 'Gordon', 'Reed', 'Rocko', 'Eddy', 'Alex', 'Male'].some(function (n) {
-          voice = en.filter(function (v) { return v.name.indexOf(n) >= 0; })[0] || null; return !!voice;
-        });
-        voice = voice || en[0] || null;
-      } catch (e) {}
-      return voice;
-    }
-    function say(text) {
-      if (!SFX.on() || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
-      try {
-        var u = new SpeechSynthesisUtterance(text), v = pickVoice();
-        if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-US';
-        u.pitch = 0.55; u.rate = 0.85; u.volume = 1;
-        window.speechSynthesis.cancel(); window.speechSynthesis.speak(u);
-      } catch (e) {}
-    }
-    // phones only allow speech once a tap has started it
-    function prime() {
-      if (primed || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
-      primed = true;
-      try { var u = new SpeechSynthesisUtterance(' '); u.volume = 0; window.speechSynthesis.speak(u); } catch (e) {}
     }
     // every so often something Christmassy happens, except during the big scripted moments
     var EVENTS = [[snowball, 30], [function () { santa(); }, 26], [function () { parade('deer'); }, 18], [function () { parade('elves'); }, 14], [gust, 12]];
@@ -886,7 +930,7 @@
         setInterval(function () { if (!document.getElementById('splash') && on()) { crystals(); demo[di++ % demo.length](); } }, 5000);
       }
     }
-    return { cue: cue, santa: santa, snowball: snowball, parade: parade, presents: presents, gust: gust, dash: dash, peek: peek, prime: prime, crystals: crystals };
+    return { cue: cue, santa: santa, snowball: snowball, parade: parade, presents: presents, gust: gust, dash: dash, peek: peek, crystals: crystals };
   })();
 
   // ---------- host networking ----------
@@ -2015,7 +2059,6 @@
     wake(); SFX.unlock();
     var an = el.getAttribute('data-a');
     if (TAPS[an]) SFX.play(TAPS[an]);
-    XFX.prime();
     if (an === 'handOver' || an === 'handBack') XFX.dash();
     var fn = handlers[an];
     if (fn) { e.preventDefault(); fn(el.dataset, el, e); }
@@ -2083,7 +2126,7 @@
     function enter() {
       if (gone) return;
       gone = true;
-      SFX.unlock(); SFX.play('sting'); SFX.duck(1.6); XFX.prime();
+      SFX.unlock(); SFX.play('sting'); SFX.duck(1.6);
       if (xm) { XFX.crystals(); setTimeout(function () { XFX.santa('Ho ho ho! Merry Christmas!', 'r'); }, 1300); }
       el.classList.add('out');
       app.innerHTML = ''; render();
