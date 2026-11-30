@@ -1,9 +1,9 @@
 // Three simulated phones: a race game (own boards) with hints and the wrong-score penalty,
 // then a rematch on one shared board where the two Codebreakers take turns.
-// Needs: peerjs --port 9000 --host 127.0.0.1 --path /myapp, and dist/ served on 127.0.0.1:8080.
+// Needs: the game server running locally (cd server && npm run dev, after bun build.ts) and dist/ served on 127.0.0.1:8080.
 const { chromium } = require('playwright');
 const OUT = process.argv[2] || '.';
-const BASE = 'http://127.0.0.1:8080/codebreaker/index.html?peerhost=127.0.0.1&peerport=9000&peerpath=/myapp';
+const BASE = 'http://127.0.0.1:8080/codebreaker/index.html?server=http://127.0.0.1:8787';
 const log = (...a) => console.log(...a);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); };
