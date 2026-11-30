@@ -1026,6 +1026,67 @@
       });
       SFX.play('dash');
     }
+    // ---------- the scene: painted layers behind every screen, each at its own depth ----------
+    // Built once and kept across screens; render() tells it which painting the screen wants. Touch and tilt move the
+    // near layers more than the far ones (CSS eases every move), so the picture has depth.
+    var scene = null, near = null, aimT = 0, relax = null, tilt0 = null;
+    var DEPTH = { sky: 9, orbs: 16, glow: 12, far: 18, gifts: 26, drift: 34, near: 46 };
+    var ORBS = [[8, 14, 90, 'y'], [78, 9, 120, 'y'], [52, 22, 60, 'r'], [22, 38, 140, 'y'], [88, 34, 70, 'g'], [64, 48, 110, 'y'], [12, 60, 80, 'r'],
+      [40, 66, 54, 'y'], [84, 64, 96, 'y'], [30, 12, 46, 'g'], [60, 6, 70, 'y'], [70, 78, 62, 'r'], [5, 82, 110, 'y'], [46, 86, 76, 'y']];
+    function buildScene() {
+      var orbs = ORBS.map(function (o, i) {
+        return '<i class="' + o[3] + '" style="left:' + o[0] + '%;top:' + o[1] + '%;width:' + o[2] + 'px;height:' + o[2] + 'px;--d:' + (5 + (i * 7) % 6) + 's;--dl:-' + ((i * 3) % 7) + 's;--o:' + (0.35 + (i % 4) * 0.12).toFixed(2) + ';--dx:' + ((i % 2 ? 1 : -1) * (6 + i % 5 * 3)) + 'px;--dy:' + (-(6 + i % 4 * 4)) + 'px"></i>';
+      }).join('');
+      var glints = '';
+      for (var i = 0; i < 14; i++) glints += '<i style="left:' + rnd(8, 92).toFixed(1) + '%;top:' + rnd(18, 70).toFixed(0) + '%;--d:' + rnd(2.4, 4.6).toFixed(1) + 's;--dl:-' + rnd(0, 4).toFixed(1) + 's"></i>';
+      scene = document.createElement('div'); scene.id = 'xscene'; scene.setAttribute('aria-hidden', 'true');
+      scene.innerHTML = ['bokeh', 'village', 'snowman'].map(function (k) { return '<div class="xs xs-sky xs-' + k + '" data-d="sky"><i></i><b></b></div>'; }).join('') +
+        '<div class="xs xs-orbs" data-d="orbs">' + orbs + '</div><div class="xs xs-glow" data-d="glow"></div>' +
+        '<div class="xs xs-far" data-d="far"></div><div class="xs xs-gifts" data-d="gifts"></div><div class="xs xs-drift" data-d="drift">' + glints + '</div>';
+      document.body.insertBefore(scene, document.body.firstChild);
+      near = document.createElement('div'); near.id = 'xnear'; near.setAttribute('aria-hidden', 'true'); near.className = 'xs'; near.setAttribute('data-d', 'near');
+      var ns = '';
+      for (var j = 0; j < 5; j++) { var sz = rnd(46, 96); ns += '<i style="left:' + rnd(0, 92).toFixed(0) + '%;width:' + sz.toFixed(0) + 'px;height:' + sz.toFixed(0) + 'px;--d:' + rnd(11, 19).toFixed(1) + 's;--dl:-' + rnd(0, 18).toFixed(1) + 's;--dx:' + rnd(-60, 60).toFixed(0) + 'px;opacity:' + rnd(0.35, 0.7).toFixed(2) + '"></i>'; }
+      near.innerHTML = ns;
+      document.body.appendChild(near);
+    }
+    // which painting a screen wants: the lamplit street on the welcome screen, the snowman at the end, else the tree lights
+    function setScene(key) {
+      if (!on()) return;
+      if (!scene || !scene.parentNode) buildScene();
+      var k = kind(key || '');
+      scene.setAttribute('data-k', k === 'welcome' ? 'village' : (k === 'final' ? 'snowman' : 'bokeh'));
+    }
+    function aim(x, y) {
+      if (!scene || reduced) return;
+      x = Math.max(-1, Math.min(1, x)); y = Math.max(-1, Math.min(1, y));
+      var els = scene.querySelectorAll('[data-d]');
+      for (var i = 0; i < els.length; i++) {
+        var d = DEPTH[els[i].getAttribute('data-d')] || 0;
+        els[i].style.transform = 'translate3d(' + (-x * d).toFixed(1) + 'px,' + (-y * d * 0.45).toFixed(1) + 'px,0)';
+      }
+      if (near) near.style.transform = 'translate3d(' + (-x * DEPTH.near).toFixed(1) + 'px,' + (-y * DEPTH.near * 0.45).toFixed(1) + 'px,0)';
+    }
+    // a touch leans the picture towards it; it settles back a moment later
+    function lean(e) {
+      if (!on() || !scene) return;
+      var now = Date.now();
+      if (now - aimT < 60) return;
+      aimT = now;
+      aim((e.clientX / window.innerWidth - 0.5) * 1.6, (e.clientY / window.innerHeight - 0.5) * 1.2);
+      clearTimeout(relax); relax = setTimeout(function () { aim(0, 0); }, 2600);
+    }
+    document.addEventListener('pointermove', lean, { passive: true });
+    // tilting the phone (where the browser gives orientation without asking): measured from how it is held
+    window.addEventListener('deviceorientation', function (e) {
+      if (!on() || !scene || e.gamma == null || e.beta == null) return;
+      if (!tilt0) tilt0 = { g: e.gamma, b: e.beta };
+      tilt0.g += (e.gamma - tilt0.g) * 0.01; tilt0.b += (e.beta - tilt0.b) * 0.01;   // slowly forgets how it is held
+      var now = Date.now();
+      if (now - aimT < 90) return;
+      aimT = now; clearTimeout(relax);
+      aim((e.gamma - tilt0.g) / 20, (e.beta - tilt0.b) / 20);
+    }, { passive: true });
     // ---------- the snowball fight between phones ----------
     // someone threw a snowball at this screen, or made it snow on it
     function hit(k, from) {
@@ -1119,7 +1180,7 @@
       } else if (b === 'between') setTimeout(function () { elfPop(pick(['Ready for more?', 'Next round!', 'Hee hee!'])); }, 900);
       else if (b === 'lobby' && a === 'hostwait') elfPop('A new elf!');
     }
-    document.addEventListener('pointerdown', function (e) { lastTap = Date.now(); if (on() && !reduced) burst(e.clientX, e.clientY, null, 7, 60, 650); }, { passive: true });
+    document.addEventListener('pointerdown', function (e) { lastTap = Date.now(); lean(e); if (on() && !reduced) burst(e.clientX, e.clientY, null, 7, 60, 650); }, { passive: true });
     // ?xmasdemo shows each visitor on demand (window.cbXmas); ?xmasdemo=loop plays them one after another
     if (/[?&]xmasdemo/.test(location.search)) {
       window.cbXmas = { santa: santa, snowball: snowball, elfPop: elfPop, snowman: snowman, rudolph: rudolph, team: team, elfPeek: elfPeek, presents: presents, gust: gust, dash: dash, hit: hit, out: out };
@@ -1130,7 +1191,7 @@
         setInterval(function () { if (!document.getElementById('splash') && on()) { crystals(); demo[di++ % demo.length](); } }, 5000);
       }
     }
-    return { cue: cue, santa: santa, snowball: snowball, presents: presents, gust: gust, dash: dash, crystals: crystals, hit: hit, out: out };
+    return { cue: cue, santa: santa, snowball: snowball, presents: presents, gust: gust, dash: dash, crystals: crystals, hit: hit, out: out, scene: setScene };
   })();
 
   // ---------- host networking ----------
@@ -2226,8 +2287,8 @@
       if (document.documentElement.getAttribute('data-theme') !== st) document.documentElement.setAttribute('data-theme', st);
       fresh.peg = 0; fresh.key = 0;
       var scr = screenHtml();
-      if (st === 'xmas') scr = scr.replace(/<\/div>\s*$/, '<div class="xground2" aria-hidden="true"></div></div>');
       var newKey = (/data-k="([^"]*)"/.exec(scr) || [])[1] || '';
+      if (st === 'xmas') XFX.scene(newKey);
       var html = scr + tipHtml((/data-k="([^"]*)"/.exec(scr) || [])[1]) + sheetHtml() + (L.toast ? '<div class="toast" role="status">' + esc(L.toast) + '</div>' : '');
       var tpl = document.createElement('template');
       tpl.innerHTML = html;

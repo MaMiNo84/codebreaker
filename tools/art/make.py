@@ -3,7 +3,7 @@
 
 Sources are in art/xmas. Replace any of them with a new painting of the same subject and run this again:
   tree.jpg      opening titles, a lit tree over presents (portrait)
-  village.jpg   welcome screen, a lamplit village street (portrait)
+  village.jpg   welcome screen, a lamplit village street (portrait; its presents at the bottom are cut off)
   snowman.jpg   final score, the snowman
   bokeh.jpg     every other screen, out-of-focus tree lights
   santa.webp    Santa cut out on transparency (his visits)
@@ -13,8 +13,9 @@ Sources are in art/xmas. Replace any of them with a new painting of the same sub
   c-*.webp      the visitors cut out on transparency (tools/art/cutouts.py): c-elf the waving elf, c-elfhead the
                 ginger elf's head, c-deer Rudolph, c-team the reindeer team, c-snowman the snowman
   ball.webp, drift.webp   a painted snowball and a bank of snow (tools/art/snow.py)
-  presents.jpg  a row of presents (the snowy ground along the bottom)
-  reindeer.jpg, elves.jpg   wider crops of two paintings, kept as sources
+  c-gifts.webp  the presents under the tree, cut out (the scene along the bottom of every screen); a dimmer, softer,
+                mirrored copy of it is made here for the row behind
+  presents.jpg, reindeer.jpg, elves.jpg   wider crops of three paintings, kept as sources
   wood.jpg, parchment.jpg   textures; lights.svg fairy lights; flakes.svg wrapping-paper snowflakes
 The pictures in art/xmas are cut from the user's own reference paintings, with every brand logo, bottle and slogan left out.
 
@@ -22,7 +23,7 @@ Usage: python3 tools/art/make.py   (needs python3 with Pillow and numpy)
 """
 import base64, io, os
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageFilter, ImageOps
 
 ROOT = os.path.join(os.path.dirname(__file__), '..', '..')
 SRC = os.path.join(ROOT, 'art', 'xmas')
@@ -38,20 +39,26 @@ def fit(im, w=None, h=None):
     return im.resize((round(im.width * h / im.height), h), Image.LANCZOS)
 
 
-def fade_top(im, frac=0.45):
-    im = im.convert('RGBA'); w, h = im.size
-    a = np.clip(np.arange(h, dtype=np.float32) / (h * frac), 0, 1)[:, None] ** 1.3
-    arr = np.asarray(im).astype(np.float32); arr[..., 3] *= a
-    return Image.fromarray(arr.clip(0, 255).astype('uint8'), 'RGBA')
-
-
 def src(name): return Image.open(os.path.join(SRC, name))
+
+
+def far_row(im, blur, dim):
+    """A row of the same presents further back: mirrored, out of focus and in the night's cooler, dimmer light."""
+    im = ImageOps.mirror(im.convert('RGBA'))
+    arr = np.asarray(im).astype(np.float32); a = arr[..., 3:] / 255
+    pre = Image.fromarray((arr[..., :3] * a).clip(0, 255).astype('uint8')).filter(ImageFilter.GaussianBlur(blur))
+    al = Image.fromarray((a[..., 0] * 255).astype('uint8')).filter(ImageFilter.GaussianBlur(blur))
+    a2 = np.asarray(al).astype(np.float32)[..., None] / 255
+    rgb = np.asarray(pre).astype(np.float32) / np.maximum(a2, 1e-3)
+    rgb = rgb * dim + np.array([10, 16, 34], np.float32) * (1 - dim)           # into the blue of the night
+    return Image.fromarray(np.dstack([rgb, a2[..., 0] * 255 * .95]).clip(0, 255).astype('uint8'), 'RGBA')
 
 
 def main():
     art = {}
     art['tree'] = webp(fit(src('tree.jpg').convert('RGB'), w=480), 70)
-    art['village'] = webp(fit(src('village.jpg').convert('RGB'), w=412), 70)
+    vil = src('village.jpg').convert('RGB'); vil = vil.crop((0, 0, vil.width, round(vil.height * 0.72)))   # the street, without its own presents
+    art['village'] = webp(fit(vil, w=412), 70)
     art['snowman'] = webp(fit(src('snowman.jpg').convert('RGB'), w=520), 66)
     art['bokeh'] = webp(fit(src('bokeh.jpg').convert('RGB'), w=240), 60)
     art['santa'] = webp(fit(src('santa.webp').convert('RGBA'), w=560), 80)
@@ -63,8 +70,9 @@ def main():
         art['c-' + name] = webp(fit(src(f'c-{name}.webp').convert('RGBA'), w=w), 80)
     art['ball'] = webp(fit(src('ball.webp').convert('RGBA'), w=96), 85)
     art['drift'] = webp(fit(src('drift.webp').convert('RGBA'), w=720), 70)
-    pres = src('presents.jpg').convert('RGB'); pres = pres.crop((180, 0, pres.width, pres.height))
-    art['presents'] = webp(fade_top(fit(pres, w=720)), 66)
+    gifts = src('c-gifts.webp').convert('RGBA')
+    art['gifts'] = webp(fit(gifts, w=860), 80)
+    art['gifts-far'] = webp(far_row(fit(gifts, w=620), 1.6, .52), 72)
     art['wood'] = webp(fit(src('wood.jpg').convert('RGB'), w=600), 65)
     art['parch'] = webp(fit(src('parchment.jpg').convert('RGB'), w=360), 65)
     css = ['/* Christmas paintings and textures as WebP data URLs. Made by tools/art/make.py from art/xmas: do not edit by hand. */', ':root{']
