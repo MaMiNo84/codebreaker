@@ -20,7 +20,7 @@
   var STYLE_NAMES = { noir: 'Noir', hacker: 'Hacker', xmas: 'Christmas' };
   // Santa's sleigh and reindeer as one silhouette (the Christmas style flies it across the sky)
   var SLEIGH = "<svg viewBox='0 0 240 62' width='100%' fill='currentColor' aria-hidden='true'><path d='M52 24 L113 31 M52 24 L158 28 M52 24 L203 25' stroke='currentColor' stroke-width='1' fill='none'/><path d='M4 55 Q0 47 9 47 L60 47 Q69 47 73 37 L77 37 Q74 52 61 53 L13 53 Q9 53 11 57 Z'/><path d='M15 47 L18 31 Q19 27 24 27 L57 27 Q65 27 63 35 L61 47 Z'/><circle cx='25' cy='22' r='9'/><path d='M37 28 Q37 17 46 16 Q54 17 54 28 Z'/><circle cx='47' cy='12' r='5'/><path d='M42 10 L53 9 L59 2 Z'/><circle cx='59.5' cy='2.5' r='2'/><ellipse cx='105' cy='34' rx='13' ry='5.5'/><path d='M113 31 L119 23 L125 23 L127 26 L121 27 L117 35 Z'/><path d='M119 23 L116 15 M117 19 L113 17 M122 23 L123 14 M123 19 L127 16' stroke='currentColor' stroke-width='1.4' stroke-linecap='round' fill='none'/><path d='M112 37 L121 41 L126 39 M110 38 L117 44 M98 37 L89 40 L84 38 M100 38 L92 44' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round' fill='none'/><circle cx='92' cy='32' r='1.8'/><ellipse cx='150' cy='31' rx='13' ry='5.5'/><path d='M158 28 L164 20 L170 20 L172 23 L166 24 L162 32 Z'/><path d='M164 20 L161 12 M162 16 L158 14 M167 20 L168 11 M168 16 L172 13' stroke='currentColor' stroke-width='1.4' stroke-linecap='round' fill='none'/><path d='M157 34 L166 38 L171 36 M155 35 L162 41 M143 34 L134 37 L129 35 M145 35 L137 41' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round' fill='none'/><circle cx='137' cy='29' r='1.8'/><ellipse cx='195' cy='28' rx='13' ry='5.5'/><path d='M203 25 L209 17 L215 17 L217 20 L211 21 L207 29 Z'/><path d='M209 17 L206 9 M207 13 L203 11 M212 17 L213 8 M213 13 L217 10' stroke='currentColor' stroke-width='1.4' stroke-linecap='round' fill='none'/><path d='M202 31 L211 35 L216 33 M200 32 L207 38 M188 31 L179 34 L174 32 M190 32 L182 38' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round' fill='none'/><circle cx='182' cy='26' r='1.8'/><circle class='rudolph' cx='218' cy='20' r='2.3' fill='#FF3B3B'/></svg>";
-  var LS = { host: 'codebreaker.host.v3', guest: 'codebreaker.guest.v3', profile: 'codebreaker.profile.v1', tips: 'codebreaker.tips.v2', style: 'codebreaker.style.v1', sound: 'codebreaker.sound.v1', music: 'codebreaker.music.v1' };
+  var LS = { host: 'codebreaker.host.v3', guest: 'codebreaker.guest.v3', profile: 'codebreaker.profile.v1', tips: 'codebreaker.tips.v2', style: 'codebreaker.style.v1', sound: 'codebreaker.sound.v1', music: 'codebreaker.music.v1', tilt: 'codebreaker.tilt.v1' };
   var app = document.getElementById('app');
 
   var store = {
@@ -1024,12 +1024,20 @@
       SFX.play('dash');
     }
     // ---------- the scene: painted layers behind every screen, each at its own depth ----------
-    // Built once and kept across screens; render() tells it which painting the screen wants. Touch and tilt move the
-    // near layers more than the far ones (CSS eases every move), so the picture has depth.
+    // Built once and kept across screens; render() tells it which screen is up. Touch and tilt move the near layers more
+    // than the far ones (CSS eases every move), so the picture has depth.
     var scene = null, near = null, aimT = 0, relax = null, tilt0 = null;
     var DEPTH = { sky: 9, orbs: 16, glow: 12, far: 18, gifts: 26, drift: 34, near: 46 };
     var ORBS = [[8, 14, 90, 'y'], [78, 9, 120, 'y'], [52, 22, 60, 'r'], [22, 38, 140, 'y'], [88, 34, 70, 'g'], [64, 48, 110, 'y'], [12, 60, 80, 'r'],
       [40, 66, 54, 'y'], [84, 64, 96, 'y'], [30, 12, 46, 'g'], [60, 6, 70, 'y'], [70, 78, 62, 'r'], [5, 82, 110, 'y'], [46, 86, 76, 'y']];
+    // The paintings behind the screens (tools/art/make.py packs each sharp and soft). Every group of screens draws one at
+    // random and keeps it while you stay: home, the setup, each round, between rounds, the final score. Never one of the
+    // last three, so it keeps changing. The board screens show it out of focus, as if the eye is on the board.
+    var SKIES = ['tree', 'village', 'snowman', 'mountains', 'forest', 'lamp', 'houses', 'pine'];
+    var GROUP = { welcome: 'home', join: 'home', starting: 'home', hostsetup: 'setup', hostwait: 'setup', lobby: 'setup', final: 'final' };
+    var FOCUS = { join: 'dim', hostsetup: 'dim', hostwait: 'dim', lobby: 'dim', level: 'soft', makerset: 'soft', bwait: 'soft', bguess: 'soft', tteam: 'soft',
+      bscore: 'soft', bdone: 'soft', mwatch: 'soft', mscore: 'soft' };
+    var skies = [], skyOn = 0, skyGroup = null, skyRecent = [], skyDrop = null;
     function buildScene() {
       var orbs = ORBS.map(function (o, i) {
         return '<i class="' + o[3] + '" style="left:' + o[0] + '%;top:' + o[1] + '%;width:' + o[2] + 'px;height:' + o[2] + 'px;--d:' + (5 + (i * 7) % 6) + 's;--dl:-' + ((i * 3) % 7) + 's;--o:' + (0.35 + (i % 4) * 0.12).toFixed(2) + ';--dx:' + ((i % 2 ? 1 : -1) * (6 + i % 5 * 3)) + 'px;--dy:' + (-(6 + i % 4 * 4)) + 'px"></i>';
@@ -1037,22 +1045,36 @@
       var glints = '';
       for (var i = 0; i < 14; i++) glints += '<i style="left:' + rnd(8, 92).toFixed(1) + '%;top:' + rnd(18, 70).toFixed(0) + '%;--d:' + rnd(2.4, 4.6).toFixed(1) + 's;--dl:-' + rnd(0, 4).toFixed(1) + 's"></i>';
       scene = document.createElement('div'); scene.id = 'xscene'; scene.setAttribute('aria-hidden', 'true');
-      scene.innerHTML = ['bokeh', 'village', 'snowman'].map(function (k) { return '<div class="xs xs-sky xs-' + k + '" data-d="sky"><i></i><b></b></div>'; }).join('') +
+      scene.innerHTML = '<div class="xs xs-sky" data-d="sky"><u><i></i><s></s></u><b></b></div><div class="xs xs-sky" data-d="sky"><u><i></i><s></s></u><b></b></div>' +
         '<div class="xs xs-orbs" data-d="orbs">' + orbs + '</div><div class="xs xs-glow" data-d="glow"></div>' +
         '<div class="xs xs-far" data-d="far"></div><div class="xs xs-gifts" data-d="gifts"></div><div class="xs xs-drift" data-d="drift">' + glints + '</div>';
       document.body.insertBefore(scene, document.body.firstChild);
+      skies = scene.querySelectorAll('.xs-sky'); skyOn = 0; skyGroup = null;
       near = document.createElement('div'); near.id = 'xnear'; near.setAttribute('aria-hidden', 'true'); near.className = 'xs'; near.setAttribute('data-d', 'near');
       var ns = '';
       for (var j = 0; j < 5; j++) { var sz = rnd(46, 96); ns += '<i style="left:' + rnd(0, 92).toFixed(0) + '%;width:' + sz.toFixed(0) + 'px;height:' + sz.toFixed(0) + 'px;--d:' + rnd(11, 19).toFixed(1) + 's;--dl:-' + rnd(0, 18).toFixed(1) + 's;--dx:' + rnd(-60, 60).toFixed(0) + 'px;opacity:' + rnd(0.35, 0.7).toFixed(2) + '"></i>'; }
       near.innerHTML = ns;
       document.body.appendChild(near);
     }
-    // which painting a screen wants: the lamplit street on the welcome screen, the snowman at the end, else the tree lights
+    function pickSky() {
+      var pool = SKIES.filter(function (k) { return skyRecent.indexOf(k) < 0; }), k = pick(pool);
+      skyRecent.push(k); if (skyRecent.length > 3) skyRecent.shift();
+      return k;
+    }
+    // the other layer takes the new painting and fades in over the old one; the old one lets go of its picture after
+    function showSky(k) {
+      var old = skies[skyOn], nu = skies[1 - skyOn];
+      nu.setAttribute('data-bg', k);
+      nu.classList.add('on'); old.classList.remove('on'); skyOn = 1 - skyOn;
+      clearTimeout(skyDrop); skyDrop = setTimeout(function () { if (!old.classList.contains('on')) old.removeAttribute('data-bg'); }, 1600);
+    }
     function setScene(key) {
       if (!on()) return;
       if (!scene || !scene.parentNode) buildScene();
-      var k = kind(key || '');
-      scene.setAttribute('data-k', k === 'welcome' ? 'village' : (k === 'final' ? 'snowman' : 'bokeh'));
+      var k = kind(key || ''), g = GROUP[k] || (k === 'between' ? 'between' : 'round') + key.slice(k.length).split(':').slice(0, 2).join(':');
+      if (g !== skyGroup) { skyGroup = g; showSky(pickSky()); }
+      scene.setAttribute('data-f', FOCUS[k] || 'open');
+      if (WAITING[k] && !tiltOffered && !tiltT && tiltAsk() && tiltPref == null) tiltT = setTimeout(offerTilt, 3000);
     }
     function aim(x, y) {
       if (!scene || reduced) return;
@@ -1074,9 +1096,44 @@
       clearTimeout(relax); relax = setTimeout(function () { aim(0, 0); }, 2600);
     }
     document.addEventListener('pointermove', lean, { passive: true });
-    // tilting the phone (where the browser gives orientation without asking): measured from how it is held
+    // tilting the phone: measured from how it is held. Most phones give the tilt to any page; an iPhone only after asking,
+    // and it only asks from a tap. So the Christmas style offers it once, from a sheet, while the player waits (WAITING);
+    // after a yes it is asked again quietly with the first tap of a later visit (an iPhone may or may not still know).
+    var WAITING = { welcome: 1, lobby: 1, bwait: 1, between: 1 };
+    var tiltPref = store.get(LS.tilt), tiltSeen = false, tiltOffered = false, tiltTried = false, tiltT = 0;
+    // (Chrome has the same call but gives the tilt anyway; a computer has none to give: so a touch screen with no tilt yet)
+    function needsAsk() {
+      return !!(window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function' && window.matchMedia && matchMedia('(pointer:coarse)').matches);
+    }
+    function tiltAsk() { return on() && !reduced && !tiltSeen && needsAsk(); }
+    function offerTilt() {
+      tiltT = 0;
+      if (!tiltAsk() || tiltOffered || tiltPref != null || !WAITING[kind(L.prevKey || '')]) return;
+      var busy = L.sheet || L.toast || document.getElementById('splash') || Date.now() - lastTap < 2500 ||
+        (document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName));
+      if (busy) { tiltT = setTimeout(offerTilt, 3000); return; }
+      tiltOffered = true; L.sheet = 'tilt'; render();
+    }
+    function tiltSet(v) { tiltPref = v; store.set(LS.tilt, v); if (v === 'no') aim(0, 0); }
+    // called from a tap: on an iPhone this is what makes it ask
+    function tiltAllow(quiet) {
+      tiltOffered = true;
+      if (!needsAsk()) { tiltSet('yes'); if (!quiet) toast('Tilt your phone: the scene moves with it'); return; }
+      try {
+        DeviceOrientationEvent.requestPermission().then(function (r) {
+          tiltSet(r === 'granted' ? 'yes' : 'no');
+          if (!quiet) toast(r === 'granted' ? 'Tilt your phone: the scene moves with it' : 'No tilt then. You can turn it on in How to play');
+        }, function () { if (!quiet) toast('Your phone didn’t allow tilting'); });
+      } catch (e) {}
+    }
+    function tiltTap() {
+      if (tiltTried || tiltPref !== 'yes' || !tiltAsk()) return;
+      tiltTried = true; tiltAllow(true);
+    }
     window.addEventListener('deviceorientation', function (e) {
       if (!on() || !scene || e.gamma == null || e.beta == null) return;
+      tiltSeen = true;
+      if (tiltPref === 'no') return;
       if (!tilt0) tilt0 = { g: e.gamma, b: e.beta };
       tilt0.g += (e.gamma - tilt0.g) * 0.01; tilt0.b += (e.beta - tilt0.b) * 0.01;   // slowly forgets how it is held
       var now = Date.now();
@@ -1188,7 +1245,11 @@
       }
     }
     return { cue: cue, santa: santa, snowball: snowball, presents: presents, gust: gust, dash: dash, crystals: crystals, hit: hit, out: out, scene: setScene,
-      joined: function () { if (on() && !reduced) elfPop('A new elf!'); } };
+      joined: function () { if (on() && !reduced) elfPop('A new elf!'); },
+      tiltAllow: tiltAllow, tiltTap: tiltTap, tiltSet: tiltSet,
+      sky: function () { return (skies.length && skies[skyOn].getAttribute('data-bg')) || 'houses'; },
+      tiltable: function () { return on() && !reduced && !!window.DeviceOrientationEvent && !!(window.matchMedia && matchMedia('(pointer:coarse)').matches); },
+      tiltOn: function () { return tiltPref === 'yes' || (tiltPref == null && tiltSeen); } };
   })();
 
   // ---------- host networking ----------
@@ -1677,6 +1738,12 @@
   }
 
   // Effects and music switch on and off on their own: each lit button is on.
+  // the Christmas scene can follow the phone's tilt (an iPhone asks first)
+  function tiltRow(lw) {
+    var on = XFX.tiltOn();
+    return '<div style="display:flex;align-items:center;gap:10px;margin-top:10px"><span class="lab" style="flex:none' + (lw ? ';width:' + lw + 'px' : '') + '">TILT</span><div class="segs">' +
+      '<button class="seg' + (on ? ' on' : '') + '" data-a="tilt" data-v="' + (on ? 'off' : 'on') + '" aria-pressed="' + on + '">Scene follows the phone</button></div></div>';
+  }
   function audioRow(lw) {
     var b = function (a, label, on) { return '<button class="seg' + (on ? ' on' : '') + '" data-a="' + a + '" data-v="' + (on ? 'off' : 'on') + '" aria-pressed="' + on + '">' + label + '</button>'; };
     return '<div style="display:flex;align-items:center;gap:10px"><span class="lab" style="flex:none' + (lw ? ';width:' + lw + 'px' : '') + '">AUDIO</span><div class="segs">' + b('sound', 'Effects', SFX.on()) + b('music', 'Music', SFX.musicOn()) + '</div></div>';
@@ -2192,6 +2259,13 @@
         '<button class="btn btn-g fxbtn" data-a="fxSend" data-k="snow"><i class="fl"></i>Let it snow' + (one ? ' on ' + nm(to) : '') + '</button></div>' +
         '<button class="linkbtn" style="width:100%;margin-top:8px" data-a="closeSheet">Not now</button></div></div>';
     }
+    if (L.sheet === 'tilt') {
+      return '<div class="sheetbg" data-a="closeSheet"><div class="sheet tiltsheet" role="dialog" aria-modal="true" aria-label="Tilt to look around" data-stop="1">' +
+        '<div class="tiltdemo" aria-hidden="true"><i style="background-image:var(--x-' + XFX.sky() + ')"></i></div><h2 class="disp">Tilt to look around</h2>' +
+        '<p>Tilt your phone and the snowy world behind the game moves with it, as if you look into it. Your phone will ask if that’s OK.</p>' +
+        '<button class="btn btn-p" data-a="tiltAllow">Allow tilting</button>' +
+        '<button class="linkbtn" style="width:100%;margin-top:8px" data-a="tiltNo">Not now</button></div></div>';
+    }
     var G = L.G;
     if (L.sheet === 'rules') {
       return '<div class="sheetbg" data-a="closeSheet"><div class="sheet" role="dialog" aria-modal="true" aria-label="How to play" data-stop="1"><h2 class="disp">How to play</h2><ol>' +
@@ -2206,7 +2280,7 @@
         '<li>With “Score check: every guess”, a wrong score is refused and costs the Codemaker points. Everyone sees it was corrected.</li>' +
         '<li>The Codemaker role passes to the next player every round. Most points after the last round wins.</li></ol>' +
         '<p style="font-size:14px;line-height:1.5;color:var(--mut);margin:0 0 16px">To play: one phone taps <b>Host a game</b> and sends the link (or shows the QR code). The others open that link. Keep screens on while you play.</p>' +
-        '<div style="margin:0 0 14px">' + audioRow(52) + '</div>' +
+        '<div style="margin:0 0 14px">' + audioRow(52) + (XFX.tiltable() ? tiltRow(52) : '') + '</div>' +
         '<button class="btn btn-p" data-a="closeSheet">Got it</button><button class="linkbtn" style="width:100%;margin-top:6px" data-a="tipsOn">Show first-time tips again</button></div></div>';
     }
     if (L.sheet === 'invite') {
@@ -2383,6 +2457,9 @@
     localStyle: function (d) { store.set(LS.style, STYLE_NAMES[d.v] ? d.v : 'noir'); render(); },
     invite: function () { L.sheet = 'invite'; render(); },
     closeSheet: function () { L.sheet = null; render(); },
+    tiltAllow: function () { XFX.tiltAllow(); L.sheet = null; render(); },
+    tiltNo: function () { XFX.tiltSet('no'); L.sheet = null; render(); },
+    tilt: function (d) { if (d.v === 'on') XFX.tiltAllow(); else XFX.tiltSet('no'); render(); },
     fxMenu: function () { if (fxTargets().length) { L.sheet = 'fx'; render(); } },
     fxWho: function (d) { L.fxWho = d.p; render(); },
     fxSend: function (d) { fxSend(d.k); },
@@ -2453,7 +2530,7 @@
   };
   // Sounds for taps; pegs, key pegs and screen changes get theirs from cues().
   var TAPS = { host: 'tap', resume: 'tap', rejoin: 'tap', gojoin: 'tap', home: 'tap', join: 'tap', cancelJoin: 'tap', rules: 'tap', invite: 'tap', closeSheet: 'tap', tipOk: 'tap', tipsOff: 'tap', tipsOn: 'tap',
-    localStyle: 'tap', fxMenu: 'tap', fxWho: 'pick', lvSel: 'pick', lvPick: 'tap', token: 'pick', ready: 'tap', unready: 'tap', setupDone: 'tap', editSettings: 'tap', firstMaker: 'tap', toss: 'shuffle', rule: 'tap', toggle: 'tap', agree: 'tap', start: 'tap',
+    localStyle: 'tap', fxMenu: 'tap', tiltAllow: 'tap', tiltNo: 'tap', tilt: 'tap', fxWho: 'pick', lvSel: 'pick', lvPick: 'tap', token: 'pick', ready: 'tap', unready: 'tap', setupDone: 'tap', editSettings: 'tap', firstMaker: 'tap', toss: 'shuffle', rule: 'tap', toggle: 'tap', agree: 'tap', start: 'tap',
     introDone: 'tap', unsecret: 'lift', randomSecret: 'shuffle', pick: 'pick', clearRow: 'lift', handOver: 'whoosh', hintMenu: 'tap', watch: 'tap', unkey: 'lift', clearKeys: 'lift',
     handBack: 'whoosh', revealDone: 'tap', nextReady: 'tap', rematch: 'shuffle', leave: 'tap', copy: 'tap', share: 'tap' };
   function focusCode() { setTimeout(function () { var el = document.getElementById('code-in'); if (el) { try { el.focus(); } catch (e) {} } }, 50); }
@@ -2462,7 +2539,7 @@
     if (!el) return;
     if (el.classList.contains('sheetbg') && e.target.closest('[data-stop]')) return;
     if (el.disabled) return;
-    wake(); SFX.unlock();
+    wake(); SFX.unlock(); XFX.tiltTap();
     var an = el.getAttribute('data-a');
     if (TAPS[an]) SFX.play(TAPS[an]);
     if (an === 'handOver' || an === 'handBack') XFX.dash();

@@ -13,7 +13,10 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); };
   const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true };
   const errs = [];
   const mk = async (name) => {
-    const ctx = await browser.newContext(phone), p = await ctx.newPage();
+    const ctx = await browser.newContext(phone);
+    // these phones have no tilt sensor: answer the Christmas style's offer to follow the tilt up front
+    await ctx.addInitScript(() => { localStorage.setItem('codebreaker.tilt.v1', JSON.stringify('no')); });
+    const p = await ctx.newPage();
     p.on('pageerror', (e) => errs.push(name + ' pageerror: ' + e.message));
     p.on('console', (m) => { if (m.type() === 'error') errs.push(name + ' console: ' + m.text()); });
     p.on('dialog', (d) => d.accept());
