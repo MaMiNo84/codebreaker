@@ -1,6 +1,8 @@
 (function () {
   'use strict';
 
+  // ===== shared rules: begin. build.ts copies everything from here to "shared rules: end" into the game server
+  // (server/rules.gen.js), so the server runs exactly these rules. Only declarations here: nothing that touches the page.
   // ---------- constants ----------
   var COLORS = ['ruby', 'amber', 'jade', 'cobalt', 'plum', 'pearl'];
   var CN = { ruby: 'Ruby', amber: 'Amber', jade: 'Jade', cobalt: 'Cobalt', plum: 'Plum', pearl: 'Pearl', rose: 'Rose', aqua: 'Aqua' };
@@ -15,14 +17,11 @@
     insane: { name: 'Insane', n: 8, repeats: true, x: 4 }
   };
   var ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  var PREFIX = 'codebreaker-v4-', OLD_PREFIX = 'codebreaker-v3-';
   var MAX_PLAYERS = 6;
   var STYLE_NAMES = { noir: 'Noir', hacker: 'Hacker', xmas: 'Christmas' };
   // Santa's sleigh and reindeer as one silhouette (the Christmas style flies it across the sky)
   var SLEIGH = "<svg viewBox='0 0 240 62' width='100%' fill='currentColor' aria-hidden='true'><path d='M52 24 L113 31 M52 24 L158 28 M52 24 L203 25' stroke='currentColor' stroke-width='1' fill='none'/><path d='M4 55 Q0 47 9 47 L60 47 Q69 47 73 37 L77 37 Q74 52 61 53 L13 53 Q9 53 11 57 Z'/><path d='M15 47 L18 31 Q19 27 24 27 L57 27 Q65 27 63 35 L61 47 Z'/><circle cx='25' cy='22' r='9'/><path d='M37 28 Q37 17 46 16 Q54 17 54 28 Z'/><circle cx='47' cy='12' r='5'/><path d='M42 10 L53 9 L59 2 Z'/><circle cx='59.5' cy='2.5' r='2'/><ellipse cx='105' cy='34' rx='13' ry='5.5'/><path d='M113 31 L119 23 L125 23 L127 26 L121 27 L117 35 Z'/><path d='M119 23 L116 15 M117 19 L113 17 M122 23 L123 14 M123 19 L127 16' stroke='currentColor' stroke-width='1.4' stroke-linecap='round' fill='none'/><path d='M112 37 L121 41 L126 39 M110 38 L117 44 M98 37 L89 40 L84 38 M100 38 L92 44' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round' fill='none'/><circle cx='92' cy='32' r='1.8'/><ellipse cx='150' cy='31' rx='13' ry='5.5'/><path d='M158 28 L164 20 L170 20 L172 23 L166 24 L162 32 Z'/><path d='M164 20 L161 12 M162 16 L158 14 M167 20 L168 11 M168 16 L172 13' stroke='currentColor' stroke-width='1.4' stroke-linecap='round' fill='none'/><path d='M157 34 L166 38 L171 36 M155 35 L162 41 M143 34 L134 37 L129 35 M145 35 L137 41' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round' fill='none'/><circle cx='137' cy='29' r='1.8'/><ellipse cx='195' cy='28' rx='13' ry='5.5'/><path d='M203 25 L209 17 L215 17 L217 20 L211 21 L207 29 Z'/><path d='M209 17 L206 9 M207 13 L203 11 M212 17 L213 8 M213 13 L217 10' stroke='currentColor' stroke-width='1.4' stroke-linecap='round' fill='none'/><path d='M202 31 L211 35 L216 33 M200 32 L207 38 M188 31 L179 34 L174 32 M190 32 L182 38' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round' fill='none'/><circle cx='182' cy='26' r='1.8'/><circle class='rudolph' cx='218' cy='20' r='2.3' fill='#FF3B3B'/></svg>";
-  var LS = { host: 'codebreaker.host.v3', guest: 'codebreaker.guest.v3', profile: 'codebreaker.profile.v1', tips: 'codebreaker.tips.v2', style: 'codebreaker.style.v1', sound: 'codebreaker.sound.v1', music: 'codebreaker.music.v1' };
-  var app = document.getElementById('app');
-
+  var LS = { game: 'codebreaker.game.v5', profile: 'codebreaker.profile.v1', tips: 'codebreaker.tips.v2', style: 'codebreaker.style.v1', sound: 'codebreaker.sound.v1', music: 'codebreaker.music.v1' };
   var store = {
     get: function (k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
     set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
@@ -45,11 +44,7 @@
   function count(arr, v) { return arr.filter(function (x) { return x === v; }).length; }
   function fmt(n) { n = n || 0; return n < 0 ? '−' + (-n) : String(n); }
   function pts(n) { return n + ' point' + (n === 1 ? '' : 's'); }
-  function peerOpts() {
-    var q = new URLSearchParams(location.search), o = { debug: 0 };
-    if (q.get('peerhost')) { o.host = q.get('peerhost'); o.port = +(q.get('peerport') || 9000); o.path = q.get('peerpath') || '/'; o.secure = q.get('peersecure') === '1'; }
-    return o;
-  }
+
   function localStyle() { var v = store.get(LS.style); return STYLE_NAMES[v] ? v : (xmasSeason() ? 'xmas' : 'noir'); }
   // 15 November to 6 January: a phone that never picked a style starts in Christmas
   function xmasSeason() { var d = new Date(), m = d.getMonth(), day = d.getDate(); return (m === 10 && day >= 15) || m === 11 || (m === 0 && day <= 6); }
@@ -77,7 +72,7 @@
       v: 3, code: code, game: 0, seq: 0, tick: 0, phase: 'lobby',
       players: { host: { name: cleanName(prof && prof.name), token: tok, ready: false, connected: true, id: null } },
       order: ['host'],
-      rules: { turns: 2, scoring: 'maker', mode: 'own', finish: 'all', rows: 10, level: 'normal', pick: 'host', check: 'each', penalty: 1, hints: 2, hintCost: 1, style: localStyle() },
+      rules: { turns: 2, scoring: 'maker', mode: 'own', finish: 'all', rows: 10, level: 'normal', pick: 'host', check: 'each', penalty: 1, hints: 2, hintCost: 1, style: STYLE_NAMES[prof && prof.style] ? prof.style : localStyle() },
       firstMaker: 'host', scores: {}, history: [], makers: [], round: null, nextReady: {},
       hintLog: {}, notices: []
     };
@@ -130,7 +125,7 @@
     return true;
   }
   // The host sets the game up; it can start once the host has a name and every other player is in and ready.
-  function lobbyReady(G) { return G.order.length >= 2 && !!G.players.host.name && G.order.every(function (p) { var x = G.players[p]; return p === 'host' || (x.connected && x.ready && x.name); }); }
+  function lobbyReady(G) { return G.order.length >= 2 && !!G.players.host.name && G.order.every(function (p) { var x = G.players[p]; return p === 'host' || (x.ready && x.name); }); }
   function unready(G) { G.order.forEach(function (p) { if (p !== 'host') G.players[p].ready = false; }); }
   function emptyBoard() { return { guesses: [], cur: [null, null, null, null], keys: [], state: 'guessing', log: [], check: 0, q: 0, cracked: false, turn: 0 }; }
   function startGame(G) {
@@ -400,6 +395,10 @@
     }
     return V;
   }
+
+  // ===== shared rules: end
+
+  var app = document.getElementById('app');
 
   // ---------- sound: everything is synthesised with Web Audio, no files ----------
   var SFX = (function () {
@@ -1191,126 +1190,113 @@
       joined: function () { if (on() && !reduced) elfPop('A new elf!'); } };
   })();
 
-  // ---------- host networking ----------
-  var H = { peer: null, conns: {}, seen: {}, G: null, code: '', retries: 0, resuming: false, opened: false };
+  // ---------- the game server ----------
+  // Every phone talks to the game server (server/worker.js on Cloudflare), which keeps the game and runs the same rules
+  // (the shared block above). A game goes on while phones are closed: a phone that comes back picks up where the game
+  // is, and players who aren't looking get a push notification when it is their turn.
+  var SERVER = (new URLSearchParams(location.search).get('server') || 'https://codebreaker.SUBDOMAIN.workers.dev').replace(/\/+$/, '');
+  var N = { ws: null, code: '', token: '', timer: null, attempt: 0, ever: false, lastPong: 0 };
 
-  function hostStart(resume) {
-    L.role = 'host'; L.me = 'host'; L.err = ''; L.conn = 'connecting'; L.G = null; L.lastNotice = null;
-    var saved = resume ? store.get(LS.host) : null;
-    if (saved && saved.G && saved.code) {
-      H.code = saved.code; H.G = saved.G; H.resuming = true;
-      H.G.order.forEach(function (p) { if (p !== 'host') H.G.players[p].connected = false; });
-      if (H.G.phase === 'sides') H.G.phase = 'lobby';
-      if (H.G.phase === 'lobby') H.G.order.slice().forEach(function (p) { if (p !== 'host') removePlayer(H.G, p); });
-    } else {
-      H.code = randCode(); H.G = newGame(H.code, store.get(LS.profile) || {}); H.resuming = false;
+  // a phone's seat in a game: the code and the secret token that says which player it is
+  function seat() { var s = store.get(LS.game); return s && s.code && s.token && Date.now() - (s.at || 0) < 14 * 864e5 ? s : null; }
+  function hostStart() {
+    var prof = store.get(LS.profile) || {}, token = randToken() + randToken();
+    L.role = 'host'; L.me = null; L.G = null; L.err = ''; L.conn = 'connecting'; L.lastNotice = null; L.hostView = 'setup'; L.profileSent = false;
+    render();
+    fetch(SERVER + '/new', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: token, prof: { name: prof.name || '', token: prof.token, style: localStyle() } }) })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { if (!d || !d.code) throw new Error('no code'); if (L.role === 'host') netStart(d.code, token, true); })
+      .catch(function () { if (L.role === 'host' && !L.G) { L.err = 'Can’t reach the game server. Check the internet connection, then try again.'; render(); } });
+  }
+  function guestJoin(code) {
+    var s = seat();
+    L.role = 'guest'; L.me = null; L.G = null; L.err = ''; L.conn = 'connecting'; L.lastNotice = null; L.profileSent = false;
+    netStart(code, s && s.code === code ? s.token : randToken() + randToken(), s && s.code === code && s.host);
+  }
+  function rejoin(s, quiet) {
+    L.role = s.host ? 'host' : 'guest'; L.me = null; L.G = null; L.err = ''; L.conn = 'connecting'; L.lastNotice = null; L.profileSent = false;
+    L.joinCode = s.code; N.quiet = !!quiet;
+    netStart(s.code, s.token, s.host);
+  }
+  function netStart(code, token, host) {
+    N.code = code; N.token = token; N.ever = false; N.attempt = 0; L.code = code;
+    store.set(LS.game, { code: code, token: token, host: !!host, at: Date.now() });
+    render();
+    netOpen();
+  }
+  function netOpen() {
+    if (!N.code) return;
+    clearTimeout(N.timer);
+    if (N.ws) { var o = N.ws; N.ws = null; try { o.close(); } catch (e) {} }
+    var ws;
+    try { ws = new WebSocket(SERVER.replace(/^http/, 'ws') + '/g/' + N.code); } catch (e) { netRetry(); return; }
+    N.ws = ws;
+    var t = setTimeout(function () { if (N.ws === ws && ws.readyState !== 1) { try { ws.close(); } catch (e) {} } }, 10000);
+    ws.onopen = function () {
+      if (N.ws !== ws) return;
+      clearTimeout(t); N.attempt = 0; N.lastPong = Date.now();
+      netSend({ t: 'hello', token: N.token, v: 5, vis: document.visibilityState === 'visible' });
+    };
+    ws.onmessage = function (e) { if (N.ws !== ws) return; var msg; try { msg = JSON.parse(e.data); } catch (x) { return; } if (msg) netMsg(msg); };
+    ws.onclose = function () {
+      clearTimeout(t);
+      if (N.ws !== ws) return;
+      N.ws = null;
+      if (N.code) { L.conn = 'lost'; render(); netRetry(); }
+    };
+    ws.onerror = function () {};
+  }
+  function netMsg(msg) {
+    N.lastPong = Date.now();
+    if (msg.t === 'state' && msg.G) {
+      var first = !N.ever;
+      N.ever = true; N.quiet = false; L.conn = 'open'; L.err = ''; L.G = msg.G; L.me = msg.you; L.role = msg.you === 'host' ? 'host' : 'guest';
+      if (first && L.role === 'host' && (L.G.phase !== 'lobby' || L.G.order.length > 1)) L.hostView = 'lobby';
+      var s = seat(); if (s) { s.at = Date.now(); s.host = L.role === 'host'; store.set(LS.game, s); }
+      maybeSendProfile();
+      onState();
+      render();
+      if (first) pushSync();
+    } else if (msg.t === 'fx') fxIn(msg.k, msg.from);
+    else if (msg.t === 'bye' || msg.t === 'kicked') {
+      var host = L.role === 'host';
+      netStop(); store.del(LS.game); L.role = null; L.screen = 'welcome'; L.conn = 'idle'; L.G = null; L.me = null;
+      if (!host) toast(msg.t === 'bye' ? 'The host ended the game' : 'The host removed you from the game');
+      else render();
+    } else if (msg.t === 'full') {
+      netFail(msg.reason === 'started' ? 'That game has already started. Ask the host to tap Play again so you can join the next one.' : 'That game is full (' + MAX_PLAYERS + ' players).');
+    } else if (msg.t === 'nogame') {
+      if (N.quiet) { netStop(); store.del(LS.game); L.role = null; L.screen = 'welcome'; L.conn = 'idle'; L.G = null; L.me = null; render(); return; }
+      netFail('No game found with code ' + N.code + '. Check the code: a game ends two weeks after its last move.');
     }
-    H.conns = {}; L.code = H.code; H.retries = 0; H.opened = false;
-    L.hostView = H.resuming ? 'lobby' : 'setup';
-    render();
-    openHostPeer();
   }
-  function openHostPeer() {
-    if (L.role !== 'host') return;
-    if (H.peer) { try { H.peer.destroy(); } catch (e) {} }
-    var p = new Peer(PREFIX + H.code.toLowerCase(), peerOpts());
-    H.peer = p;
-    p.on('open', function () { if (H.peer !== p) return; H.retries = 0; H.opened = true; L.conn = 'open'; L.err = ''; hostPublish(); });
-    p.on('connection', function (c) { if (H.peer === p) hostAccept(c); });
-    p.on('disconnected', function () { if (H.peer === p) setTimeout(hostHeal, 1500); });
-    p.on('close', function () { if (H.peer === p) setTimeout(hostHeal, 2000); });
-    p.on('error', function (e) {
-      if (H.peer !== p) return;
-      var t = e && e.type;
-      if (t === 'unavailable-id') {
-        if (!H.resuming && !H.opened && H.G.order.length === 1) { H.code = randCode(); H.G.code = H.code; L.code = H.code; openHostPeer(); return; }
-        L.err = 'Reopening your game…'; render();
-        if (H.retries++ < 40) setTimeout(function () { if (H.peer === p) openHostPeer(); }, 3000);
-        return;
-      }
-      if (t === 'browser-incompatible') { L.err = 'This browser can’t make direct connections. Use Safari or Chrome.'; render(); return; }
-      if (t === 'peer-unavailable') return;
-      if (!H.opened) { L.err = 'Can’t reach the matchmaking service. Check the internet connection.'; render(); }
-      setTimeout(hostHeal, 3000);
-    });
+  function netFail(msg) { netStop(); store.del(LS.game); L.role = null; L.screen = 'join'; L.conn = 'idle'; L.G = null; L.me = null; L.err = msg; render(); }
+  function netRetry() {
+    if (!N.code) return;
+    clearTimeout(N.timer);
+    var wait = Math.min(800 * (1 + N.attempt++), 6000);
+    N.timer = setTimeout(function () { if (N.code && !(N.ws && N.ws.readyState === 1) && document.visibilityState === 'visible') netOpen(); }, wait);
   }
-  function hostHeal() {
-    var p = H.peer;
-    if (L.role !== 'host' || !p) return;
-    if (p.destroyed) { openHostPeer(); return; }
-    if (p.disconnected) { try { p.reconnect(); } catch (e) {} setTimeout(hostHeal, 4000); }
+  function netSend(obj) { if (N.ws && N.ws.readyState === 1) { try { N.ws.send(JSON.stringify(obj)); } catch (e) {} } }
+  function netStop() {
+    clearTimeout(N.timer); N.code = '';
+    if (N.ws) { var o = N.ws; N.ws = null; try { o.close(); } catch (e) {} }
   }
-  function hostGone(pid, left) {
-    var G = H.G, x = G.players[pid];
-    if (!x) return;
-    x.connected = false;
-    var liveMaker = G.round && G.round.maker === pid && (G.phase === 'setcode' || G.phase === 'play');
-    if (G.phase === 'lobby' || (left && !liveMaker)) removePlayer(G, pid);
-    else checkNextReady(G);
-    hostPublish();
-  }
-  function hostAccept(c) {
-    c.on('data', function (msg) {
-      if (!msg || typeof msg !== 'object') return;
-      var G = H.G;
-      if (msg.t === 'hello') {
-        var tok = String(msg.token || '').slice(0, 64), pid = null;
-        G.order.forEach(function (p) { if (G.players[p].id && G.players[p].id === tok) pid = p; });
-        if (!pid) {
-          if (G.phase !== 'lobby' || G.order.length >= MAX_PLAYERS || !tok) {
-            try { c.send({ t: 'full', reason: G.phase !== 'lobby' ? 'started' : 'full' }); } catch (e) {}
-            setTimeout(function () { try { c.close(); } catch (e) {} }, 400);
-            return;
-          }
-          pid = addPlayer(G, tok);
-        }
-        var old = H.conns[pid];
-        if (old && old !== c) { try { old.close(); } catch (e) {} }
-        c.__pid = pid; H.conns[pid] = c; H.seen[pid] = Date.now();
-        G.players[pid].connected = true;
-        checkNextReady(G);
-        hostPublish();
-        return;
-      }
-      var me = c.__pid;
-      if (!me || H.conns[me] !== c) return;
-      H.seen[me] = Date.now();
-      if (msg.t === 'ping') { try { c.send({ t: 'pong' }); } catch (e) {} return; }
-      if (msg.t === 'gone' || msg.t === 'bye') { delete H.conns[me]; try { c.close(); } catch (e) {} hostGone(me, msg.t === 'bye'); return; }
-      if (msg.t === 'act') { if (reduce(G, me, msg.a)) hostPublish(); else hostSendState(me); }
-      if (msg.t === 'fx') hostFx(me, msg.k, String(msg.to || ''));
-    });
-    c.on('close', function () {
-      var pid = c.__pid;
-      if (!pid || H.conns[pid] !== c) return;
-      delete H.conns[pid];
-      hostGone(pid, false);
-    });
-    c.on('error', function () {});
-  }
-  function hostSendState(pid) {
-    var c = H.conns[pid];
-    if (c && c.open && H.G.players[pid]) { try { c.send({ t: 'state', G: viewFor(H.G, pid), you: pid }); } catch (e) {} }
-  }
-  function hostPublish() {
-    store.set(LS.host, { code: H.code, G: H.G, at: Date.now() });
-    Object.keys(H.conns).forEach(function (pid) {
-      if (!H.G.players[pid]) { var c = H.conns[pid]; delete H.conns[pid]; try { c.send({ t: 'kicked' }); } catch (e) {} setTimeout(function () { try { c.close(); } catch (e) {} }, 400); return; }
-      hostSendState(pid);
-    });
-    L.G = viewFor(H.G, 'host');
-    onState();
-    render();
-  }
-  // a snowball (or a snow shower) for another player: the host passes it on, or catches it
-  function hostFx(from, k, to) {
-    var G = H.G, now = Date.now();
-    if (!G || !G.rules || G.rules.style !== 'xmas' || (k !== 'ball' && k !== 'snow') || to === from || !G.players[to] || !G.players[from]) return;
-    H.fxAt = H.fxAt || {};
-    if (now - (H.fxAt[from] || 0) < 1200) return;      // a snowball fight, not a flood
-    H.fxAt[from] = now;
-    if (to === 'host') fxIn(k, from);
-    else { var c = H.conns[to]; if (c && c.open) { try { c.send({ t: 'fx', k: k, from: from }); } catch (e) {} } }
+  // keep-alive (the server answers without waking the game up); a silent connection is replaced
+  setInterval(function () {
+    if (!N.ws || N.ws.readyState !== 1) return;
+    netSend({ t: 'ping' });
+    if (Date.now() - N.lastPong > 45000) { var o = N.ws; N.ws = null; try { o.close(); } catch (e) {} L.conn = 'lost'; render(); netRetry(); }
+  }, 20000);
+  function maybeSendProfile() {
+    if (L.profileSent || !L.G || L.G.phase !== 'lobby' || !L.me || !L.G.players[L.me]) return;
+    L.profileSent = true;
+    var prof = store.get(LS.profile) || {}, me = L.G.players[L.me];
+    if (!me.name && prof.name) {
+      var a = { type: 'profile', name: prof.name };
+      if (okColor(prof.token) && !L.G.order.some(function (p) { return p !== L.me && L.G.players[p].token === prof.token; })) a.token = prof.token;
+      act(a);
+    }
   }
   function fxSend(k) {
     var ts = fxTargets(), to = fxTarget(ts), now = Date.now(), x;
@@ -1319,8 +1305,7 @@
     if (now < (L.fxNext[k] || 0)) { L.sheet = null; toast(k === 'ball' ? 'Packing another snowball…' : 'The snow clouds are still gathering…'); return; }
     L.fxNext[k] = now + (k === 'ball' ? 2500 : 8000);
     L.sheet = null; L.fxWho = to;
-    if (L.role === 'host') hostFx('host', k, to);
-    else if (C.conn && C.conn.open) { try { C.conn.send({ t: 'fx', k: k, to: to }); } catch (e) {} }
+    netSend({ t: 'fx', k: k, to: to });
     XFX.out(k);
     x = (L.G.players[to] && L.G.players[to].name) || 'them';
     toast(k === 'ball' ? 'Snowball on its way to ' + x + '!' : 'Let it snow on ' + x + '!');
@@ -1334,150 +1319,68 @@
     toast(k === 'ball' ? name + ' threw a snowball at you!' : name + ' made it snow on you!', 3200);
     setTimeout(render, 4100);     // the header's snowball stops wiggling
   }
-  setInterval(function () {
-    if (L.role !== 'host') return;
-    Object.keys(H.conns).forEach(function (pid) { if (Date.now() - (H.seen[pid] || 0) > 10000) { try { H.conns[pid].close(); } catch (e) {} } });
-  }, 3000);
 
-  // ---------- guest networking ----------
-  var C = { peer: null, conn: null, code: '', token: '', ever: false, timer: null, attempt: 0, lastPong: 0 };
-
-  function guestJoin(code) {
-    C.code = code; L.role = 'guest'; L.code = code; L.err = ''; L.conn = 'connecting'; L.G = null; L.me = null; L.profileSent = false; L.lastNotice = null;
-    var saved = store.get(LS.guest);
-    C.token = (saved && saved.code === code && saved.token) || randToken();
-    store.set(LS.guest, { code: code, token: C.token, at: Date.now() });
-    C.ever = false; C.attempt = 0; C.probing = false;
-    render();
-    guestOpenPeer();
+  // ---------- push notifications: "your turn" while the app is closed ----------
+  // iPhones only allow them for the game added to the Home Screen; the button says so where that is missing.
+  var PUSH = { reg: null, key: '' };
+  function pushReady() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
+  function iosBrowser() { return /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone; }
+  function pushState() {
+    if (!pushReady()) return iosBrowser() ? 'homescreen' : 'unsupported';
+    if (Notification.permission === 'denied') return 'denied';
+    return Notification.permission === 'granted' && L.pushOn ? 'on' : 'off';
   }
-  function guestOpenPeer() {
-    if (L.role !== 'guest') return;
-    if (C.peer && !C.peer.destroyed && !C.peer.disconnected && C.peer.open) { guestConnect(); return; }
-    if (C.peer && !C.peer.destroyed && C.peer.disconnected) { try { C.peer.reconnect(); } catch (e) {} guestRetrySoon(); return; }
-    var p = new Peer(peerOpts());
-    C.peer = p;
-    p.on('open', function () { if (C.peer === p) guestConnect(); });
-    p.on('error', function (e) {
-      if (C.peer !== p) return;
-      var t = e && e.type;
-      if (t === 'peer-unavailable') {
-        if (C.ever) { guestRetrySoon(); return; }
-        if (C.probing) { C.probing = false; guestFail(noGame()); return; }
-        probeOld(p);
-        return;
-      }
-      if (t === 'browser-incompatible') { guestFail('This browser can’t make direct connections. Use Safari or Chrome.'); return; }
-      if (!C.ever) { L.err = 'Can’t reach the matchmaking service. Check the internet connection.'; render(); }
-      guestRetrySoon();
+  function vapidKey() {
+    if (PUSH.key) return Promise.resolve(PUSH.key);
+    return fetch(SERVER + '/vapid').then(function (r) { return r.json(); }).then(function (d) { if (!d.key) throw new Error('no key'); PUSH.key = d.key; return d.key; });
+  }
+  function keyBytes(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; var b = atob(s), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+  function subscribe(reg) {
+    return reg.pushManager.getSubscription().then(function (sub) {
+      return sub || vapidKey().then(function (key) { return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) }); });
     });
   }
-  function noGame() { return 'No game found with code ' + C.code + '. Check the code, and keep the host’s screen open.'; }
-  // No game under this code: if one is open under the previous version's name, the host's page is out of date.
-  function probeOld(p) {
-    C.probing = true;
-    var c = null;
-    var done = function (old) {
-      if (!C.probing || C.peer !== p) return;
-      C.probing = false; try { if (c) c.close(); } catch (e) {}
-      guestFail(old ? 'That game runs an older version of Codebreaker. Ask the host to reload the page, then join again.' : noGame());
-    };
-    try { c = p.connect(OLD_PREFIX + C.code.toLowerCase(), { reliable: true, serialization: 'json' }); c.on('open', function () { done(true); }); c.on('error', function () {}); } catch (e) { done(false); return; }
-    setTimeout(function () { done(false); }, 5000);
+  // the tap that turns notifications on (the permission prompt must come straight from a tap)
+  function pushOn() {
+    if (!pushReady()) return;
+    Notification.requestPermission().then(function (perm) {
+      if (perm !== 'granted') { render(); return; }
+      return navigator.serviceWorker.ready.then(subscribe).then(function (sub) {
+        L.pushOn = true; netSend({ t: 'push', sub: sub.toJSON() }); render(); toast('Notifications are on for this game');
+      });
+    }).catch(function () { toast('Notifications could not be turned on'); render(); });
   }
-  function guestFail(msg) { guestStop(); L.role = null; L.screen = 'join'; L.conn = 'idle'; L.G = null; L.err = msg; render(); }
-  function guestConnect() {
-    var p = C.peer;
-    if (!p || p.destroyed) { guestOpenPeer(); return; }
-    if (C.conn) { var o = C.conn; C.conn = null; try { o.close(); } catch (e) {} }
-    var c = p.connect(PREFIX + C.code.toLowerCase(), { reliable: true, serialization: 'json' });
-    C.conn = c;
-    var t = setTimeout(function () { if (C.conn === c && !c.open) { C.conn = null; try { c.close(); } catch (e) {} guestRetrySoon(); } }, 12000);
-    c.on('open', function () {
-      if (C.conn !== c) return;
-      clearTimeout(t); C.attempt = 0; C.lastPong = Date.now();
-      c.send({ t: 'hello', token: C.token, v: 4 });
-    });
-    c.on('data', function (msg) {
-      if (C.conn !== c || !msg) return;
-      C.lastPong = Date.now();
-      if (msg.t === 'state' && msg.G) {
-        C.ever = true; L.conn = 'open'; L.err = ''; L.G = msg.G; L.me = msg.you;
-        maybeSendProfile();
-        onState();
-        render();
-      } else if (msg.t === 'away') {
-        C.conn = null; try { c.close(); } catch (e) {} L.conn = 'lost'; render(); guestRetrySoon();
-      } else if (msg.t === 'bye' || msg.t === 'kicked') {
-        guestStop(); store.del(LS.guest); L.role = null; L.screen = 'welcome'; L.conn = 'idle'; L.G = null;
-        toast(msg.t === 'bye' ? 'The host ended the game' : 'The host removed you from the game');
-      } else if (msg.t === 'fx') {
-        fxIn(msg.k, msg.from);
-      } else if (msg.t === 'full') {
-        guestFail(msg.reason === 'started' ? 'That game has already started. Ask the host to tap Play again so you can join the next one.' : 'That game is full (' + MAX_PLAYERS + ' players).');
-      }
-    });
-    c.on('close', function () {
-      clearTimeout(t);
-      if (C.conn !== c) return;
-      C.conn = null;
-      if (L.role === 'guest') { L.conn = 'lost'; render(); guestRetrySoon(); }
-    });
-    c.on('error', function () {});
+  // on every (re)connection: if this phone already allows notifications, the game gets its subscription
+  function pushSync() {
+    if (!pushReady() || Notification.permission !== 'granted') return;
+    navigator.serviceWorker.ready.then(subscribe).then(function (sub) { L.pushOn = true; netSend({ t: 'push', sub: sub.toJSON() }); render(); }).catch(function () {});
   }
-  function guestRetrySoon() {
-    if (L.role !== 'guest') return;
-    clearTimeout(C.timer);
-    var wait = Math.min(1000 * (1 + C.attempt++), 5000);
-    C.timer = setTimeout(function () { if (L.role === 'guest' && !(C.conn && C.conn.open)) guestOpenPeer(); }, wait);
-  }
-  function guestSend(a) { if (C.conn && C.conn.open) { try { C.conn.send({ t: 'act', a: a }); } catch (e) {} } }
-  function guestStop() {
-    clearTimeout(C.timer);
-    if (C.peer) { try { C.peer.destroy(); } catch (e) {} }
-    C.peer = null; C.conn = null;
-  }
-  setInterval(function () {
-    if (L.role !== 'guest' || !C.conn || !C.conn.open) return;
-    try { C.conn.send({ t: 'ping' }); } catch (e) {}
-    if (Date.now() - C.lastPong > 12000) { var c = C.conn; C.conn = null; try { c.close(); } catch (e) {} L.conn = 'lost'; render(); guestRetrySoon(); }
-  }, 4000);
-  function maybeSendProfile() {
-    if (L.profileSent || !L.G || L.G.phase !== 'lobby' || !L.me || !L.G.players[L.me]) return;
-    L.profileSent = true;
-    var prof = store.get(LS.profile) || {}, me = L.G.players[L.me];
-    if (!me.name && prof.name) {
-      var a = { type: 'profile', name: prof.name };
-      if (okColor(prof.token) && !L.G.order.some(function (p) { return p !== L.me && L.G.players[p].token === prof.token; })) a.token = prof.token;
-      act(a);
-    }
+  function pushCard() {
+    var st = pushState();
+    if (st === 'unsupported') return '';
+    var body = st === 'on' ? 'On: you get a notification when it’s your turn or a snowball comes your way.'
+      : st === 'denied' ? 'Notifications are blocked for this game in the phone’s settings.'
+        : st === 'homescreen' ? 'On iPhone: tap Share, then Add to Home Screen, and open the game from there to turn notifications on.'
+          : 'Get a notification when it’s your turn, so you can close the app between turns.';
+    return '<div class="card pushcard"><div class="pushico" aria-hidden="true">' + I.bell + '</div><div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:600">Notifications</div><div style="font-size:13px;line-height:1.4;color:var(--mut);margin-top:2px">' + body + '</div></div>' +
+      (st === 'off' ? '<button class="btn btn-p sm" style="width:auto;padding:0 14px;flex:none" data-a="pushOn">Turn on</button>' : (st === 'on' ? '<span style="flex:none">' + I.check + '</span>' : '')) + '</div>';
   }
 
   // ---------- actions ----------
-  function act(a) {
-    if (L.role === 'host') { if (H.G && reduce(H.G, 'host', a)) hostPublish(); }
-    else if (L.role === 'guest') guestSend(a);
-  }
+  function act(a) { netSend({ t: 'act', a: a }); }
   function leaveGame() {
     if (L.role && !confirm(L.role === 'host' ? 'End this game for everyone?' : 'Leave this game?')) return;
-    if (L.role === 'host') {
-      var hp = H.peer, cs = H.conns; H.peer = null; H.conns = {}; store.del(LS.host);
-      Object.keys(cs).forEach(function (pid) { var c = cs[pid]; if (c && c.open) { try { c.send({ t: 'bye' }); } catch (e) {} } });
-      setTimeout(function () { if (hp) { try { hp.destroy(); } catch (e) {} } }, 300);
-    }
-    if (L.role === 'guest') {
-      var gc = C.conn;
-      if (gc && gc.open) { try { gc.send({ t: 'bye' }); } catch (e) {} }
-      var gp = C.peer; C.peer = null; C.conn = null; clearTimeout(C.timer);
-      setTimeout(function () { if (gp) { try { gp.destroy(); } catch (e) {} } }, 300);
-      store.del(LS.guest);
-    }
+    netSend({ t: 'bye' });
+    var ws = N.ws; N.ws = null; clearTimeout(N.timer); N.code = '';
+    setTimeout(function () { if (ws) { try { ws.close(); } catch (e) {} } }, 300);
+    store.del(LS.game);
     L.role = null; L.me = null; L.screen = 'welcome'; L.G = null; L.conn = 'idle'; L.err = ''; L.held = null; L.sheet = null;
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
     render();
   }
 
   // ---------- wake lock & visibility ----------
+  // The screen stays on while a game is open; a phone that comes back reconnects at once and says it is looking again.
   var wl = null;
   function wake() {
     try {
@@ -1487,17 +1390,13 @@
     } catch (e) {}
   }
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState !== 'visible') return;
+    var on = document.visibilityState === 'visible';
+    netSend({ t: 'vis', v: on });
+    if (!on) return;
     wake();
-    if (L.role === 'host') hostHeal();
-    if (L.role === 'guest' && !(C.conn && C.conn.open)) { C.attempt = 0; guestOpenPeer(); }
+    if (N.code && !(N.ws && N.ws.readyState === 1)) { N.attempt = 0; netOpen(); }
   });
-  window.addEventListener('pagehide', function () {
-    try {
-      if (L.role === 'guest' && C.conn && C.conn.open) C.conn.send({ t: 'gone' });
-      if (L.role === 'host') Object.keys(H.conns).forEach(function (pid) { var c = H.conns[pid]; if (c && c.open) c.send({ t: 'away' }); });
-    } catch (e) {}
-  });
+  window.addEventListener('pagehide', function () { netSend({ t: 'vis', v: false }); });
 
   // ---------- render helpers ----------
   var fresh = { peg: 0, key: 0 };
@@ -1508,6 +1407,7 @@
   }
   function pegEl(c, key) { return '<div class="peg ' + c + anim(key) + '" data-k="' + key + '"></div>'; }
   var I = {
+    bell: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
     back: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>',
     lock: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
     eyeoff: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c5 0 9 4.5 10 7a13 13 0 0 1-3 4.2"/><path d="M6.6 6.6C4.3 8 2.7 10.1 2 12c1 2.5 5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>',
@@ -1571,21 +1471,20 @@
   function connBanner() {
     var G = L.G;
     if (!G) return '';
-    if (L.role === 'guest' && L.conn !== 'open') return '<div class="banner warn">' + I.warn + '<div class="grow">Connection lost. Reconnecting to ' + nm('host') + '…</div></div>';
-    var out = '';
-    if (L.role === 'host' && G.phase !== 'lobby') {
-      G.order.forEach(function (p) {
-        if (P(p).connected) return;
-        var liveMaker = G.round && G.round.maker === p && (G.phase === 'setcode' || G.phase === 'play');
-        out += '<div class="banner warn">' + I.warn + '<div class="grow">' + nm(p) + '’s phone dropped out. ' + (liveMaker ? 'Waiting for them to come back.' : 'They can open the link again.') + '</div>' +
-          (liveMaker ? '' : '<button class="btn btn-g sm" style="width:auto;padding:0 12px;flex:none" data-a="kick" data-p="' + p + '">Remove</button>') + '</div>';
-      });
-      if (L.err && H.opened) out += '<div class="banner warn">' + I.warn + '<div class="grow">' + esc(L.err) + '</div></div>';
+    if (L.conn !== 'open') return '<div class="banner warn">' + I.warn + '<div class="grow">Connection lost. Reconnecting ' + dots + '</div></div>';
+    // a closed app is normal now: say calmly whose move it is, and let the host take out someone who left for good
+    var R = G.round, wait = [];
+    if (R && G.phase === 'setcode') wait = [R.maker];
+    else if (R && G.phase === 'level' && R.picker) wait = [R.picker];
+    else if (R && G.phase === 'play') {
+      if (Object.keys(R.boards).some(function (id) { return R.boards[id].state === 'scoring'; })) wait.push(R.maker);
+      Object.keys(R.boards).forEach(function (id) { var b = R.boards[id]; if (b.state === 'guessing') wait.push(turnPid(R, id)); });
     }
-    if (L.role === 'guest' && G.round && (G.phase === 'setcode' || G.phase === 'play') && !P(G.round.maker).connected) {
-      out += '<div class="banner warn">' + I.warn + '<div class="grow">' + nm(G.round.maker) + '’s phone dropped out. Waiting for them to come back.</div></div>';
-    }
-    return out;
+    return wait.filter(function (p, i) { return p && p !== me() && P(p) && !P(p).connected && wait.indexOf(p) === i; }).map(function (p) {
+      var liveMaker = R && R.maker === p && (G.phase === 'setcode' || G.phase === 'play');
+      return '<div class="banner info"><span class="ldot off"></span><div class="grow">' + nm(p) + ' has the game closed. It goes on when they’re back' + (G.order.length > 2 ? '' : '; they get a notification if they turned them on') + '.</div>' +
+        (L.role === 'host' && !liveMaker ? '<button class="btn btn-g sm" style="width:auto;padding:0 12px;flex:none" data-a="kick" data-p="' + p + '">Remove</button>' : '') + '</div>';
+    }).join('');
   }
 
   // ---------- boards (same orientation for everyone: code at the top, guess 1 at the bottom) ----------
@@ -1684,11 +1583,7 @@
 
   // ---------- screens ----------
   function scrWelcome() {
-    var savedHost = store.get(LS.host), savedGuest = store.get(LS.guest);
-    var fresh = function (s) { return s && s.code && s.at && Date.now() - s.at < 12 * 3600 * 1000; };
-    var resume = '';
-    if (fresh(savedHost)) resume += '<button class="btn btn-g" data-a="resume">Resume game ' + esc(savedHost.code) + '</button>';
-    if (fresh(savedGuest)) resume += '<button class="btn btn-g" data-a="rejoin">Rejoin game ' + esc(savedGuest.code) + '</button>';
+    var s = seat(), resume = s ? '<button class="btn btn-g" data-a="rejoin">Back to game ' + esc(s.code) + '</button>' : '';
     var logo = ['ruby', 'amber', 'jade', 'cobalt'].map(function (c, i) { return '<div class="hole" style="width:54px;height:54px"><div class="peg ' + c + ' drop" style="width:44px;height:44px;animation-delay:' + (0.15 + i * 0.2) + 's"></div></div>'; }).join('');
     return '<div class="scr" data-k="welcome"><div class="wrain" aria-hidden="true"></div><div class="grid3d" aria-hidden="true"><i></i></div>' + '<div class="xdecor" aria-hidden="true"><div class="wsleigh">' + SLEIGH + '</div><div class="xground"></div></div>' +
       '<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding-top:16px">' +
@@ -1722,7 +1617,7 @@
   function scrStarting() {
     return '<div class="scr" data-k="starting" style="justify-content:center;align-items:center;text-align:center;gap:18px">' +
       '<div class="wood" style="width:120px;height:120px;border-radius:50%;display:flex;align-items:center;justify-content:center"><div style="width:84px;height:84px;border-radius:50%;border:3px dashed rgba(var(--goldrgb),.6);animation:spin 3s linear infinite"></div></div>' +
-      '<div class="disp" style="font-size:24px;font-weight:800">Starting your game</div>' +
+      '<div class="disp" style="font-size:24px;font-weight:800">' + (N.code ? 'Opening game ' + esc(N.code) : 'Starting your game') + '</div>' +
       '<div style="color:var(--mut);font-size:15px;max-width:300px;line-height:1.45">' + (L.err ? esc(L.err) : 'Setting up the connection ' + dots) + '</div>' +
       '<button class="btn btn-g sm" style="width:auto;padding:0 20px" data-a="leave">Cancel</button></div>';
   }
@@ -1815,6 +1710,7 @@
       '<div style="display:flex;flex-direction:column;gap:8px"><div style="display:flex;justify-content:space-between;align-items:center"><div class="lab">PLAYERS</div>' +
       (guests.length && G.order.length < MAX_PLAYERS ? '<button class="linkbtn" style="min-height:32px;font-size:14px;display:flex;align-items:center;gap:4px" data-a="invite">' + I.plus + 'Invite more</button>' : '') + '</div>' + lobbyPlayers(G) +
       (guests.length ? '<div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--dim)"><span>Tap a player to choose who hides the code first.</span><button class="linkbtn" style="min-height:32px;font-size:13px" data-a="toss">Pick at random</button></div>' : '') + '</div>' +
+      pushCard() +
       '<div style="display:flex;flex-direction:column;gap:8px"><div style="display:flex;justify-content:space-between;align-items:center"><div class="lab">GAME SETTINGS</div><button class="linkbtn" style="min-height:32px;font-size:14px" data-a="editSettings">Change</button></div>' +
       '<div class="card rcard">' + rulesList(G) + '</div></div>' +
       '<div class="bottom" style="flex-direction:column">' + btn + '</div></div>';
@@ -1831,7 +1727,7 @@
       '<div><h1 class="disp t" style="font-size:28px">' + (mine.ready ? 'You’re ready' : 'Join ' + (P('host').name ? nm('host') + '’s' : 'the') + ' game') + '</h1><p class="sub">' + (mine.ready ? nm('host') + ' starts the game when everyone is ready.' : nm('host') + ' set the game up. Pick a name and a colour, then tap I’m ready.') + '</p></div>' +
       nameColourHtml(G) +
       '<div style="display:flex;flex-direction:column;gap:8px"><div class="lab">GAME SETTINGS</div><div class="card rcard">' + rulesList(G) + '</div></div>' +
-      '<div style="display:flex;flex-direction:column;gap:8px"><div class="lab">PLAYERS</div>' + lobbyPlayers(G) + '</div>' +
+      '<div style="display:flex;flex-direction:column;gap:8px"><div class="lab">PLAYERS</div>' + lobbyPlayers(G) + '</div>' + pushCard() +
       '<div class="bottom" style="flex-direction:column">' + btns + '</div></div>';
   }
   function scrIntro() {
@@ -2206,7 +2102,7 @@
         '<li>With “Score check: every guess”, a wrong score is refused and costs the Codemaker points. Everyone sees it was corrected.</li>' +
         '<li>The Codemaker role passes to the next player every round. Most points after the last round wins.</li></ol>' +
         '<p style="font-size:14px;line-height:1.5;color:var(--mut);margin:0 0 16px">To play: one phone taps <b>Host a game</b> and sends the link (or shows the QR code). The others open that link. Keep screens on while you play.</p>' +
-        '<div style="margin:0 0 14px">' + audioRow(52) + '</div>' +
+        '<div style="margin:0 0 14px">' + audioRow(52) + '</div>' + (L.G ? '<div style="margin:0 0 14px">' + pushCard() + '</div>' : '') +
         '<button class="btn btn-p" data-a="closeSheet">Got it</button><button class="linkbtn" style="width:100%;margin-top:6px" data-a="tipsOn">Show first-time tips again</button></div></div>';
     }
     if (L.sheet === 'invite') {
@@ -2236,8 +2132,7 @@
 
   function screenHtml() {
     if (!L.role) return L.screen === 'join' ? scrJoin() : scrWelcome();
-    if (L.role === 'guest' && (!L.G || !L.me)) return scrJoin();
-    if (L.role === 'host' && (!L.G || !H.opened)) return scrStarting();
+    if (L.role && (!L.G || !L.me)) return L.role === 'host' ? scrStarting() : scrJoin();
     var G = L.G, R = G.round;
     if (!G.players[me()]) return scrJoin();
     switch (G.phase) {
@@ -2370,12 +2265,12 @@
   // ---------- events ----------
   var nameTimer = null;
   var handlers = {
-    host: function () { hostStart(false); },
-    resume: function () { hostStart(true); },
-    rejoin: function () { var s = store.get(LS.guest); if (s && s.code) { L.joinCode = s.code; guestJoin(s.code); } },
+    host: function () { hostStart(); },
+    rejoin: function () { var s = seat(); if (s) rejoin(s); },
+    pushOn: function () { pushOn(); },
     gojoin: function () { L.screen = 'join'; L.err = ''; render(); focusCode(); },
     home: function () { L.screen = 'welcome'; L.err = ''; render(); },
-    cancelJoin: function () { guestStop(); L.role = null; L.screen = 'join'; L.conn = 'idle'; L.err = ''; render(); },
+    cancelJoin: function () { netStop(); store.del(LS.game); L.role = null; L.screen = 'join'; L.conn = 'idle'; L.err = ''; render(); },
     join: function () { if (L.joinCode.length === 4) guestJoin(L.joinCode); },
     rules: function () { L.sheet = 'rules'; render(); },
     music: function (d) { SFX.setMusic(d.v === 'on'); render(); },
@@ -2453,7 +2348,7 @@
   };
   // Sounds for taps; pegs, key pegs and screen changes get theirs from cues().
   var TAPS = { host: 'tap', resume: 'tap', rejoin: 'tap', gojoin: 'tap', home: 'tap', join: 'tap', cancelJoin: 'tap', rules: 'tap', invite: 'tap', closeSheet: 'tap', tipOk: 'tap', tipsOff: 'tap', tipsOn: 'tap',
-    localStyle: 'tap', fxMenu: 'tap', fxWho: 'pick', lvSel: 'pick', lvPick: 'tap', token: 'pick', ready: 'tap', unready: 'tap', setupDone: 'tap', editSettings: 'tap', firstMaker: 'tap', toss: 'shuffle', rule: 'tap', toggle: 'tap', agree: 'tap', start: 'tap',
+    localStyle: 'tap', pushOn: 'tap', fxMenu: 'tap', fxWho: 'pick', lvSel: 'pick', lvPick: 'tap', token: 'pick', ready: 'tap', unready: 'tap', setupDone: 'tap', editSettings: 'tap', firstMaker: 'tap', toss: 'shuffle', rule: 'tap', toggle: 'tap', agree: 'tap', start: 'tap',
     introDone: 'tap', unsecret: 'lift', randomSecret: 'shuffle', pick: 'pick', clearRow: 'lift', handOver: 'whoosh', hintMenu: 'tap', watch: 'tap', unkey: 'lift', clearKeys: 'lift',
     handBack: 'whoosh', revealDone: 'tap', nextReady: 'tap', rematch: 'shuffle', leave: 'tap', copy: 'tap', share: 'tap' };
   function focusCode() { setTimeout(function () { var el = document.getElementById('code-in'); if (el) { try { el.focus(); } catch (e) {} } }, 50); }
@@ -2544,19 +2439,20 @@
   }
 
   // ---------- boot ----------
-  if (typeof Peer === 'undefined') {
-    app.innerHTML = '<div class="scr" style="justify-content:center;text-align:center">Codebreaker could not load its connection library.</div>';
-    return;
+  // The game page is also an app: the service worker shows push notifications (sw.js, next to this page).
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || /^(127\.0\.0\.1|localhost)$/.test(location.hostname))) {
+    navigator.serviceWorker.register('sw.js').catch(function () {});
+    navigator.serviceWorker.addEventListener('message', function (e) {
+      var m2 = e.data && /[#&]t=([A-Za-z0-9]{4})/.exec(e.data.url || ''), s2 = seat();
+      if (m2 && s2 && s2.code === cleanCode(m2[1]) && !(N.ws && N.ws.readyState === 1)) rejoin(s2);
+    });
   }
-  // A reload (or iOS discarding the tab) within 30 minutes drops you straight back into your seat.
-  var recent = function (s) { return s && s.code && s.at && Date.now() - s.at < 30 * 60 * 1000; };
-  var m = /[#&]t=([A-Za-z0-9]{4})/.exec(location.hash);
-  var sg = store.get(LS.guest), sh = store.get(LS.host);
+  // Opening the app (or a notification, or the game link) goes straight back into your seat while the game lasts.
+  var m = /[#&]t=([A-Za-z0-9]{4})/.exec(location.hash), mine = seat();
   if (m) {
     L.joinCode = cleanCode(m[1]); L.screen = 'join';
-    if (recent(sg) && sg.code === L.joinCode) { guestJoin(L.joinCode); return; }
-  } else if (recent(sh) && sh.G && sh.G.phase !== 'lobby') { hostStart(true); return; }
-  else if (recent(sg)) { L.joinCode = sg.code; guestJoin(sg.code); return; }
+    if (mine && mine.code === L.joinCode) { rejoin(mine, true); return; }
+  } else if (mine) { rejoin(mine, true); return; }
   render();
   splash();
 })();

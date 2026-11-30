@@ -1,10 +1,10 @@
 // Two phones with "Codebreakers pick the level": Bram picks Insane (8 colours, repeats), cracks Anna's code on guess 2
 // and scores (10 − 2 + 1) × 4 = 36. Anna is then behind, so she picks the next level: Normal, where a colour can't repeat.
-// Needs: peerjs --port 9000 --host 127.0.0.1 --path /myapp, and dist/ served on 127.0.0.1:8080.
+// Needs: the game server running locally (cd server && npm run dev, after bun build.ts) and dist/ served on 127.0.0.1:8080.
 // Optional: an output folder for screenshots (node test/levels.cjs /tmp/shots).
 const { chromium } = require('playwright');
 const OUT = process.argv[2];
-const BASE = 'http://127.0.0.1:8080/codebreaker/index.html?peerhost=127.0.0.1&peerport=9000&peerpath=/myapp';
+const BASE = 'http://127.0.0.1:8080/codebreaker/index.html?server=http://127.0.0.1:8787';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); };
 (async () => {
@@ -23,7 +23,11 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); };
   const tap = async (p, sel) => { await sleep(50); await p.locator(sel).first().click(); };
   const scr = (p) => p.locator('#app > .scr').getAttribute('data-k').catch(() => null);
   const wait = async (p, pre) => { for (let i = 0; i < 150; i++) { const k = await scr(p); if (k && k.startsWith(pre)) return; await sleep(100); } throw new Error('wait ' + pre + ' got ' + (await scr(p))); };
-  const rules = (p) => p.evaluate(() => { const s = JSON.parse(localStorage.getItem('codebreaker.host.v3')); return s && s.G.rules; });
+  // the host's settings as the settings screen shows them
+  const rules = (p) => p.evaluate(() => ({
+    pick: document.querySelector('[data-a="rule"][data-k="pick"]').getAttribute('aria-checked') === 'true' ? 'breaker' : 'host',
+    scoring: document.querySelector('[data-a="rule"][data-k="scoring"][aria-pressed="true"]').getAttribute('data-v')
+  }));
   const place = async (p, pegs) => {
     for (let i = 0; i < 4; i++) {
       if ((await p.locator(`[data-a="pick"][data-c="${pegs[i]}"]`).getAttribute('aria-pressed')) !== 'true') await tap(p, `[data-a="pick"][data-c="${pegs[i]}"]`);

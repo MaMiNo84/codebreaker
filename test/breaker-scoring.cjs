@@ -1,7 +1,7 @@
 // 3 phones, one shared board, "Scoring: Codebreakers score", 8 rows, Christmas style.
 // Bram misses on guess 1, Cas cracks it on guess 2: both get 8 - 2 + 1 = 7, Anna (the Codemaker) gets 0.
 const { chromium } = require('playwright');
-const BASE = 'http://127.0.0.1:8080/codebreaker/index.html?peerhost=127.0.0.1&peerport=9000&peerpath=/myapp';
+const BASE = 'http://127.0.0.1:8080/codebreaker/index.html?server=http://127.0.0.1:8787';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); };
 (async () => {
