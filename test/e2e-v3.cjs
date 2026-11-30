@@ -48,24 +48,23 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); };
   // ---- lobby ----
   await A.goto(BASE); await A.click('#splash');
   await tap(A, '[data-a="host"]');
-  await waitScreen(A, 'hostwait');
-  const url = (await A.locator('.urlbox').innerText()).trim();
-  for (const p of [B, Cc]) { await p.goto(url); await p.click('#splash'); await tap(p, '[data-a="join"]'); await waitScreen(p, 'lobby'); }
-  await A.fill('#name-in', 'Anna'); await B.fill('#name-in', 'Bram'); await Cc.fill('#name-in', 'Cas');
-  await sleep(500);
-  for (const p of all) await tap(p, '[data-a="ready"]');
-  await sleep(400);
-  log('lobby wording:', (await A.locator('.hl').first().innerText()), '|', (await A.locator('[data-a="toSides"]').innerText()).trim());
-  await tap(A, '[data-a="toSides"]');
-  for (const p of all) await waitScreen(p, 'sides');
+  await waitScreen(A, 'hostsetup');
+  await A.fill('#name-in', 'Anna');
 
-  // ---- race game: 1 turn each, score check every guess (penalty 2), 2 hints per game ----
+  // ---- race game, set up by the host before inviting: 1 turn each, score check every guess (penalty 2), 2 hints per game ----
   await tap(A, '[data-a="rule"][data-k="turns"][data-v="1"]');
   await tap(A, '[data-a="rule"][data-k="penalty"][data-v="2"]');
   await sleep(300);
   await shot(A, '40-settings-host');
-  for (const p of [B, Cc]) await tap(p, '[data-a="agree"][data-on="1"]');
+  await tap(A, '[data-a="setupDone"]');
+  await waitScreen(A, 'hostwait');
+  const url = (await A.locator('.urlbox').innerText()).trim();
+  for (const p of [B, Cc]) { await p.goto(url); await p.click('#splash'); await tap(p, '[data-a="join"]'); await waitScreen(p, 'lobby'); }
+  await B.fill('#name-in', 'Bram'); await Cc.fill('#name-in', 'Cas');
+  await sleep(500);
+  for (const p of [B, Cc]) await tap(p, '[data-a="ready"]');
   await sleep(400);
+  log('lobby wording:', (await A.locator('.hdr h1').first().innerText()), '|', (await A.locator('[data-a="start"]').innerText()).trim());
   await tap(A, '[data-a="start"]');
   for (const p of all) { await waitScreen(p, 'intro'); await tap(p, '[data-a="introDone"]'); }
 
@@ -145,13 +144,15 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); };
 
   // ---- rematch on one shared board ----
   await tap(A, '[data-a="rematch"]');
-  for (const p of all) await waitScreen(p, 'lobby');
-  await tap(A, '[data-a="toSides"]');
-  for (const p of all) await waitScreen(p, 'sides');
+  await waitScreen(A, 'hostwait'); for (const p of [B, Cc]) await waitScreen(p, 'lobby');
+  await tap(A, '[data-a="editSettings"]'); await waitScreen(A, 'hostsetup');
   await tap(A, '[data-a="rule"][data-k="mode"][data-v="team"]');
   await tap(A, '[data-a="rule"][data-k="level"][data-v="hard"]');      // Hard: the code below repeats a colour
+  await tap(A, '[data-a="setupDone"]'); await waitScreen(A, 'hostwait');
   await sleep(300);
-  for (const p of [B, Cc]) await tap(p, '[data-a="agree"][data-on="1"]');
+  assert(await A.locator('[data-a="start"]').count() === 0, 'a changed setting asks the others to get ready again');
+  log('settings changed:', await toastText(B));
+  for (const p of [B, Cc]) await tap(p, '[data-a="ready"]');
   await sleep(300);
   await tap(A, '[data-a="start"]');
   for (const p of all) { await waitScreen(p, 'intro'); await tap(p, '[data-a="introDone"]'); }

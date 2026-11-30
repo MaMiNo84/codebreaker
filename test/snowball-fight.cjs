@@ -26,15 +26,15 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); };
   const seen = async (p, sel, ms) => { for (let i = 0; i < (ms || 3000) / 50; i++) { if (await p.locator(sel).count()) return true; await sleep(50); } return false; };
   const toast = (p) => p.locator('.toast').innerText().catch(() => '');
 
-  await A.goto(BASE); await A.click('#splash'); await tap(A, '[data-a="host"]'); await wait(A, 'hostwait');
+  await A.goto(BASE); await A.click('#splash'); await tap(A, '[data-a="host"]'); await wait(A, 'hostsetup');
+  await A.fill('#name-in', 'Anna');
+  await tap(A, '[data-a="rule"][data-k="style"][data-v="xmas"]');
+  await tap(A, '[data-a="setupDone"]'); await wait(A, 'hostwait');
   const url = (await A.locator('.urlbox').innerText()).trim();
   await B.goto(url); await B.click('#splash'); await tap(B, '[data-a="join"]'); await wait(B, 'lobby');
-  await A.fill('#name-in', 'Anna'); await B.fill('#name-in', 'Bram'); await sleep(400);
-  for (const p of all) await tap(p, '[data-a="ready"]');
-  await sleep(300); await tap(A, '[data-a="toSides"]'); for (const p of all) await wait(p, 'sides');
-  await tap(A, '[data-a="rule"][data-k="style"][data-v="xmas"]'); await sleep(400);
+  await B.fill('#name-in', 'Bram'); await sleep(400);
   assert(await B.evaluate(() => document.documentElement.getAttribute('data-theme')) === 'xmas', 'Bram follows the Christmas style');
-  await tap(B, '[data-a="agree"][data-on="1"]');
+  await tap(B, '[data-a="ready"]');
   await sleep(300); await tap(A, '[data-a="start"]');
   for (const p of all) { await wait(p, 'intro'); await tap(p, '[data-a="introDone"]'); }
   await wait(A, 'makerset'); await wait(B, 'bwait');

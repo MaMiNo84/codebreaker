@@ -101,6 +101,12 @@ a.btn-g,a.btn-g:visited{color:var(--ink)}
 /* levels: a small badge, and the four cards the Codebreaker picks from */
 .lvb{display:inline-flex;align-items:center;padding:3px 8px;border-radius:999px;font:700 10px/1.2 Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;background:rgba(255,255,255,.1);color:#E4E4E7}
 .lvb.lv-hard{background:rgba(96,165,250,.18);color:#BFDBFE}.lvb.lv-expert{background:rgba(251,146,60,.2);color:#FED7AA}.lvb.lv-insane{background:rgba(239,68,68,.24);color:#FECACA}
+/* the game's settings at a glance, in the lobby */
+.rcard{flex-direction:column;align-items:stretch;gap:0;padding:4px 14px}
+.rr{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:9px 0;font-size:14px;line-height:1.35}
+.rr+.rr{border-top:1px solid rgba(255,255,255,.07)}
+.rr span{color:var(--mut);flex:none}
+.rr b{font-weight:600;text-align:right;color:var(--ink)}
 .lvtape{margin-left:auto;display:flex;align-items:center}
 .lvtape .lvb{background:rgba(10,10,14,.85);box-shadow:0 0 0 1px rgba(255,255,255,.14)}
 .lvtape .lvb.lv-hard{color:#BFDBFE}.lvtape .lvb.lv-expert{color:#FED7AA}.lvtape .lvb.lv-insane{color:#FECACA}

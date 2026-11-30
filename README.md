@@ -14,6 +14,8 @@ Code-breaking game for 2 to 6 phones. One HTML file, no app, no server of your o
 - `test/snowball-fight.cjs` — two phones in the Christmas style throw a snowball and a snow shower at each other.
 - `test/e2e-v3.cjs` — three simulated phones play a race game with hints and the wrong-score penalty, then a shared-board rematch (needs a local PeerJS server and the dist folder served on :8080; see the top of the file).
 
+Setting a game up: the host decides. "Host a game" opens the settings first (name, colour and every game setting), then the invite screen with the code, QR code and link. Players who join see the settings and only pick a name and colour and tap "I'm ready"; the host taps a player to choose who hides the code first, and taps Start once everyone is ready. If the host changes a setting after that, everyone is asked to get ready again. While a phone is in a game it keeps its screen awake (Screen Wake Lock), so it doesn't lock while waiting for a turn.
+
 How it connects: the host phone keeps the game state. The phones find each other through the free public PeerJS
 matchmaking service (0.peerjs.com), then talk directly (WebRTC). A Codebreaker's phone never receives the secret colours (only holes it paid a hint for), nor another Codebreaker's pegs during a round.
 
