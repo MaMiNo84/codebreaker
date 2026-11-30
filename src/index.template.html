@@ -101,6 +101,12 @@ a.btn-g,a.btn-g:visited{color:var(--ink)}
 /* levels: a small badge, and the four cards the Codebreaker picks from */
 .lvb{display:inline-flex;align-items:center;padding:3px 8px;border-radius:999px;font:700 10px/1.2 Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;background:rgba(255,255,255,.1);color:#E4E4E7}
 .lvb.lv-hard{background:rgba(96,165,250,.18);color:#BFDBFE}.lvb.lv-expert{background:rgba(251,146,60,.2);color:#FED7AA}.lvb.lv-insane{background:rgba(239,68,68,.24);color:#FECACA}
+/* the game's settings at a glance, in the lobby */
+.rcard{flex-direction:column;align-items:stretch;gap:0;padding:4px 14px}
+.rr{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:9px 0;font-size:14px;line-height:1.35}
+.rr+.rr{border-top:1px solid rgba(255,255,255,.07)}
+.rr span{color:var(--mut);flex:none}
+.rr b{font-weight:600;text-align:right;color:var(--ink)}
 .lvtape{margin-left:auto;display:flex;align-items:center}
 .lvtape .lvb{background:rgba(10,10,14,.85);box-shadow:0 0 0 1px rgba(255,255,255,.14)}
 .lvtape .lvb.lv-hard{color:#BFDBFE}.lvtape .lvb.lv-expert{color:#FED7AA}.lvtape .lvb.lv-insane{color:#FECACA}
@@ -712,8 +718,6 @@ html[data-theme="xmas"] body::before{background-image:url("data:image/svg+xml,%3
 [data-theme="xmas"] .card::before,[data-theme="xmas"] .tray::before{content:'';position:absolute;left:6px;right:6px;top:0;height:8px;pointer-events:none;border-radius:inherit;background:radial-gradient(circle at 7px -3px,#fff 6.5px,rgba(255,255,255,0) 7px) 0 0/14px 8px repeat-x;opacity:.85}
 [data-theme="xmas"] .scr{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 [data-theme="xmas"] .xground{display:none}
-.xground2{display:none}
-[data-theme="xmas"] .xground2{display:block;position:absolute;left:0;right:0;bottom:0;height:calc(34px + env(safe-area-inset-bottom));z-index:-1;pointer-events:none;background:radial-gradient(70% 100% at 18% 100%,rgba(236,243,255,.92) 0 60%,rgba(236,243,255,0) 62%),radial-gradient(60% 90% at 84% 100%,rgba(226,236,250,.88) 0 60%,rgba(226,236,250,0) 62%),linear-gradient(rgba(220,232,250,.75),rgba(220,232,250,.75)) 0 100%/100% calc(10px + env(safe-area-inset-bottom)) no-repeat}
 .xg{position:absolute;bottom:calc(4px + env(safe-area-inset-bottom));line-height:1;filter:drop-shadow(0 3px 3px rgba(0,0,0,.3))}
 .xg.tree{left:3%;font-size:34px}.xg.gifts{left:13%;font-size:22px}.xg.gift2{left:19%;font-size:17px}
 .xg.deer{right:21%;font-size:26px}.xg.elf{right:13%;font-size:22px;animation:peek 3.2s ease-in-out infinite}.xg.snowman{right:3%;font-size:32px}
@@ -768,9 +772,7 @@ html[data-theme="xmas"] body::before{background-image:url("data:image/svg+xml,%3
 [data-theme="xmas"]{--ink:#F6ECD6;--mut:#E2D5BA;--mut2:#E9C98A;--dim:#B9AC92;--wink:#E2D5BA;--gold:#EEC46C;--gold2:#F8DE9D;--goldrgb:238,196,108;--sel:#F8DE9D}
 html[data-theme="xmas"],html[data-theme="xmas"] body{background:#0A1226;font-family:'Libre Caslon Text',Georgia,serif}
 /* every screen sits in front of a painting: out-of-focus tree lights, the lamplit street, the snowman */
-[data-theme="xmas"] .scr{background:linear-gradient(180deg,rgba(7,11,28,.7) 0%,rgba(7,11,28,.52) 40%,rgba(7,11,28,.8) 100%),var(--x-bokeh) 50% 30%/cover,#0B1630}
-[data-theme="xmas"] .scr[data-k="welcome"]{background:linear-gradient(180deg,rgba(6,10,26,.86) 0%,rgba(6,10,26,.45) 24%,rgba(6,10,26,.52) 50%,rgba(6,10,26,.94) 100%),var(--x-village) 50% 0/cover,#0B1630}
-[data-theme="xmas"] .scr[data-k^="final"]{background:linear-gradient(180deg,rgba(6,10,26,.6) 0%,rgba(6,10,26,.3) 26%,rgba(6,10,26,.88) 58%,rgba(6,10,26,.97) 100%),var(--x-snowman) 50% 0/100% auto no-repeat,#0B1630}
+[data-theme="xmas"] .scr,[data-theme="xmas"] .scr[data-k="welcome"],[data-theme="xmas"] .scr[data-k^="final"]{background:transparent}
 /* warm fairy lights along the top */
 html[data-theme="xmas"] body::before{height:52px;top:calc(env(safe-area-inset-top) - 6px);background-image:var(--x-lights);background-size:390px 52px;animation:xlt 2.8s ease-in-out infinite}
 html[data-theme="xmas"] body::after{background:none;animation:none}
@@ -875,7 +877,6 @@ html[data-theme="xmas"] body::after{background:none;animation:none}
 [data-theme="xmas"] .stag{font:400 32px/1.15 'Pinyon Script',cursive;letter-spacing:0;color:#FFF1D2;text-shadow:0 1px 2px rgba(0,0,0,.8),0 0 14px rgba(0,0,0,.5)}
 [data-theme="xmas"] .senter{font:700 15px 'Cinzel',Georgia,serif;letter-spacing:.2em;color:#F8DE9D;text-shadow:0 1px 2px rgba(0,0,0,.8)}
 /* the snowy ground along the bottom of every screen: painted presents instead of emoji */
-[data-theme="xmas"] .xground2{height:calc(88px + env(safe-area-inset-bottom));background:var(--x-presents) 50% 100%/auto 88px no-repeat;opacity:.9}
 [data-theme="xmas"] .xg,[data-theme="xmas"] .xrain{display:none!important}
 /* painted portraits and presents (.xa), used for icons, badges and the visitors */
 .xa{display:inline-block;width:1em;height:1em;border-radius:50%;background:50%/cover no-repeat;vertical-align:middle;box-shadow:0 0 0 .05em #E3B35A,0 .06em .18em rgba(0,0,0,.5)}
@@ -959,6 +960,64 @@ html[data-theme="xmas"] body::after{background:none;animation:none}
 .fxsheet .fxbtn i{width:28px;height:28px;flex:none;background:var(--x-ball) 50%/contain no-repeat}
 .fxsheet .fxbtn i.fl{background:radial-gradient(circle at 30% 35%,#fff 0 2.5px,transparent 3.5px),radial-gradient(circle at 68% 28%,#fff 0 2px,transparent 3px),radial-gradient(circle at 52% 66%,#fff 0 3px,transparent 4px),radial-gradient(circle at 20% 78%,#fff 0 1.8px,transparent 2.8px),radial-gradient(circle at 82% 70%,#fff 0 2.2px,transparent 3.2px)}
 .fxsheet p{margin:0 0 14px;font-size:15px;line-height:1.45;color:var(--mut)}
+/* the offer to follow the phone's tilt: a little phone rocking, the painting behind the screen sliding inside it */
+.tiltsheet{text-align:center}
+.tiltsheet p{margin:0 0 16px;font-size:15px;line-height:1.45;color:var(--mut)}
+.tiltdemo{width:70px;height:118px;margin:6px auto 16px;border-radius:15px;border:3px solid #E3B35A;overflow:hidden;position:relative;background:#0B1630;box-shadow:0 10px 26px rgba(0,0,0,.55);animation:tdrock 3.4s ease-in-out infinite}
+.tiltdemo i{position:absolute;inset:-8px -24px;background:var(--x-houses) 50% 50%/cover no-repeat;animation:tdpan 3.4s ease-in-out infinite}
+.tiltdemo::after{content:"";position:absolute;left:50%;top:5px;width:18px;height:4px;margin-left:-9px;border-radius:3px;background:rgba(0,0,0,.55)}
+@keyframes tdrock{0%,100%{transform:rotate(-11deg)}50%{transform:rotate(11deg)}}
+@keyframes tdpan{0%,100%{transform:translate3d(13px,0,0)}50%{transform:translate3d(-13px,0,0)}}
+/* ---------- the Christmas scene: painted layers behind every screen, each at its own depth ----------
+   back to front: a painting picked at random for the screen (cross-fading, slowly drifting), warm lights twinkling out of focus, a dim
+   row of presents further back, the presents, a bank of snow with glints, and big soft snowflakes close to the eye.
+   Touch (and tilting, where the phone allows it) moves the near layers more than the far ones. */
+#xscene,#xnear{display:none}
+/* under everything: the page itself is see-through, so sheets, toasts and the lights keep their own layers */
+[data-theme="xmas"] #xscene{display:block;position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;background:#0A1226}
+html[data-theme="xmas"] body{background:transparent}
+.xs{position:absolute;will-change:transform;transition:transform 1.6s cubic-bezier(.2,.7,.25,1)}
+/* the painting: two layers that cross-fade when a screen asks for another one. Each holds the painting sharp (i) and out
+   of focus (s, faded in over it when the board needs the attention), slowly drifting (u), under a shade for the text (b). */
+.xs-sky{inset:-5%;opacity:0;transition:opacity 1.2s ease,transform 1.6s cubic-bezier(.2,.7,.25,1)}
+.xs-sky.on{opacity:1}
+.xs-sky u,.xs-sky i,.xs-sky s,.xs-sky b{position:absolute;inset:0}
+.xs-sky u{animation:xkb 40s ease-in-out infinite alternate}
+.xs-sky i,.xs-sky s{background:var(--bc,#0B1630) var(--bp,50% 40%)/var(--bz,cover) no-repeat}
+.xs-sky i{background-image:var(--bi)}
+.xs-sky s{background-image:var(--bs);opacity:0;transition:opacity 1.1s ease}
+.xs-sky b{background:var(--sh,linear-gradient(180deg,rgba(6,10,26,.78) 0%,rgba(6,10,26,.44) 26%,rgba(6,10,26,.52) 52%,rgba(6,10,26,.88) 100%))}
+.xs-sky b::after{content:"";position:absolute;inset:0;background:#060A1A;opacity:0;transition:opacity 1.1s ease}
+#xscene[data-f="soft"] .xs-sky s{opacity:1}
+#xscene[data-f="soft"] .xs-sky b::after{opacity:.2}
+#xscene[data-f="dim"] .xs-sky b::after{opacity:.4}
+.xs-sky[data-bg="tree"]{--bi:var(--x-tree);--bs:var(--x-tree-soft);--sh:linear-gradient(180deg,rgba(6,10,26,.8) 0%,rgba(6,10,26,.5) 26%,rgba(6,10,26,.58) 52%,rgba(6,10,26,.9) 100%)}
+.xs-sky[data-bg="village"]{--bi:var(--x-village);--bs:var(--x-village-soft);--bp:50% 100%;--sh:linear-gradient(180deg,rgba(6,10,26,.86) 0%,rgba(6,10,26,.45) 24%,rgba(6,10,26,.52) 50%,rgba(6,10,26,.9) 100%)}
+.xs-sky[data-bg="snowman"]{--bi:var(--x-snowman);--bs:var(--x-snowman-soft);--bp:70% 30%;--sh:linear-gradient(180deg,rgba(6,10,26,.66) 0%,rgba(6,10,26,.38) 22%,rgba(6,10,26,.66) 50%,rgba(6,10,26,.92) 100%)}
+.xs-sky[data-bg="mountains"]{--bi:var(--x-mountains);--bs:var(--x-mountains-soft);--bp:50% 50%}
+.xs-sky[data-bg="forest"]{--bi:var(--x-forest);--bs:var(--x-forest-soft);--bp:50% 45%}
+.xs-sky[data-bg="lamp"]{--bi:var(--x-lamp);--bs:var(--x-lamp-soft);--bp:50% 20%}
+.xs-sky[data-bg="houses"]{--bi:var(--x-houses);--bs:var(--x-houses-soft);--bp:50% 60%}
+.xs-sky[data-bg="pine"]{--bi:var(--x-pine);--bs:var(--x-pine-soft);--bp:50% 35%;--sh:linear-gradient(180deg,rgba(6,10,26,.84) 0%,rgba(6,10,26,.56) 26%,rgba(6,10,26,.64) 52%,rgba(6,10,26,.92) 100%)}
+@keyframes xkb{from{transform:scale(1.03) translate3d(-1.2%,0,0)}to{transform:scale(1.1) translate3d(1.2%,-1.4%,0)}}
+/* warm fairy lights far away, out of focus */
+.xs-orbs{inset:-6%}
+.xs-orbs i{position:absolute;border-radius:50%;opacity:.3;background:radial-gradient(circle,rgba(255,222,160,.95) 0,rgba(255,196,120,.42) 34%,rgba(255,176,96,0) 68%);animation:xorb var(--d,7s) ease-in-out var(--dl,0s) infinite alternate}
+.xs-orbs i.r{background:radial-gradient(circle,rgba(255,150,130,.9) 0,rgba(240,90,80,.38) 34%,rgba(230,60,60,0) 68%)}
+.xs-orbs i.g{background:radial-gradient(circle,rgba(190,255,200,.85) 0,rgba(90,200,120,.34) 34%,rgba(60,170,100,0) 68%)}
+@keyframes xorb{from{opacity:.12;transform:translate3d(0,0,0) scale(.82)}to{opacity:var(--o,.6);transform:translate3d(var(--dx,8px),var(--dy,-12px),0) scale(1.06)}}
+/* the presents: a dim row further back, the row in front, and a bank of snow, all wider than the screen */
+.xs-glow{left:-10%;right:-10%;bottom:0;height:46vh;background:radial-gradient(58% 62% at 50% 100%,rgba(255,186,104,.26),rgba(255,170,90,.08) 52%,rgba(255,160,80,0) 75%)}
+.xs-far{left:50%;opacity:.8;bottom:calc(min(100vw + 96px,760px) * .085);width:min(100vw + 60px,700px);margin-left:calc(min(100vw + 60px,700px) * -.5);aspect-ratio:620/143;background:var(--x-gifts-far) 50% 100%/100% 100% no-repeat}
+.xs-gifts{left:50%;bottom:calc(-1 * min(100vw + 96px,760px) * .012);width:min(100vw + 96px,760px);margin-left:calc(min(100vw + 96px,760px) * -.5);aspect-ratio:1505/347;background:var(--x-gifts) 50% 100%/100% 100% no-repeat}
+.xs-drift{left:50%;bottom:-6px;width:min(100vw + 140px,860px);margin-left:calc(min(100vw + 140px,860px) * -.5);height:min(15vw,64px);background:var(--x-drift) 50% 0/100% 100% no-repeat;-webkit-mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent)}
+.xs-drift i{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff;box-shadow:0 0 6px 2px rgba(255,255,255,.75);opacity:0;animation:xglint var(--d,3s) ease-in-out var(--dl,0s) infinite}
+@keyframes xglint{0%,70%,100%{opacity:0;transform:scale(.4)}80%{opacity:1;transform:scale(1)}}
+/* big soft snowflakes drifting past close to the eye, in front of the screen */
+[data-theme="xmas"] #xnear{display:block;position:fixed;inset:0;z-index:33;pointer-events:none;overflow:hidden}
+#xnear i{position:absolute;top:-120px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.5) 0,rgba(255,255,255,.22) 36%,rgba(255,255,255,0) 68%);animation:xnear var(--d,14s) linear var(--dl,0s) infinite}
+@keyframes xnear{from{transform:translate3d(0,0,0)}to{transform:translate3d(var(--dx,40px),calc(100vh + 240px),0)}}
+@media (prefers-reduced-motion:reduce){.xs-sky u,.xs-orbs i,.xs-drift i{animation:none}#xnear{display:none!important}.xs{transition:none}}
 @media (prefers-reduced-motion:reduce){#xcrys{display:none!important}}
 </style>
 </head>

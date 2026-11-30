@@ -33,14 +33,10 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); };
   };
   const score = async (p, keys) => { for (const k of keys) await tap(p, `[data-a="key"][data-k="${k}"]`); await tap(p, '[data-a="handBack"]'); };
 
-  await A.goto(BASE); await A.click('#splash'); await tap(A, '[data-a="host"]'); await wait(A, 'hostwait');
-  const url = (await A.locator('.urlbox').innerText()).trim();
-  await B.goto(url); await B.click('#splash'); await tap(B, '[data-a="join"]'); await wait(B, 'lobby');
-  await A.fill('#name-in', 'Anna'); await B.fill('#name-in', 'Bram'); await sleep(400);
-  for (const p of all) await tap(p, '[data-a="ready"]');
-  await sleep(300); await tap(A, '[data-a="toSides"]'); for (const p of all) await wait(p, 'sides');
+  await A.goto(BASE); await A.click('#splash'); await tap(A, '[data-a="host"]'); await wait(A, 'hostsetup');
+  await A.fill('#name-in', 'Anna');
 
-  // the settings: picking the level goes with "Codebreakers score", and back
+  // the host's settings: picking the level goes with "Codebreakers score", and back
   await tap(A, '[data-a="rule"][data-k="pick"]'); await sleep(300);
   let r = await rules(A);
   assert(r.pick === 'breaker' && r.scoring === 'breaker', 'Codebreakers pick the level, and score');
@@ -48,8 +44,13 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); };
   r = await rules(A);
   assert(r.pick === 'host' && r.scoring === 'maker', '"Codemaker scores" turns the pick off');
   await tap(A, '[data-a="rule"][data-k="pick"]'); await sleep(300);
+  await tap(A, '[data-a="setupDone"]'); await wait(A, 'hostwait');
+  const url = (await A.locator('.urlbox').innerText()).trim();
+  await B.goto(url); await B.click('#splash'); await tap(B, '[data-a="join"]'); await wait(B, 'lobby');
+  await B.fill('#name-in', 'Bram'); await sleep(400);
+  assert(/picks it/.test(await B.locator('.rcard').innerText()), 'Bram sees that the Codebreakers pick the level');
   await shot(B, '1-settings');
-  await tap(B, '[data-a="agree"][data-on="1"]');
+  await tap(B, '[data-a="ready"]');
   await sleep(300); await tap(A, '[data-a="start"]');
   for (const p of all) { await wait(p, 'intro'); await tap(p, '[data-a="introDone"]'); }
 

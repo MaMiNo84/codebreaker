@@ -16,17 +16,18 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); };
   const scr = (p) => p.locator('#app > .scr').getAttribute('data-k').catch(() => null);
   const wait = async (p, pre) => { for (let i = 0; i < 150; i++) { const k = await scr(p); if (k && k.startsWith(pre)) return; await sleep(100); } throw new Error('wait ' + pre + ' got ' + (await scr(p))); };
   const pegs = async (p, list) => { for (let i = 0; i < list.length; i++) { if ((await p.locator(`[data-a="pick"][data-c="${list[i]}"]`).getAttribute('aria-pressed')) !== 'true') await tap(p, `[data-a="pick"][data-c="${list[i]}"]`); await tap(p, `[data-a="hole"][data-i="${i}"]`); } };
-  await A.goto(BASE); await A.click('#splash'); await tap(A, '[data-a="host"]'); await wait(A, 'hostwait');
-  const url = (await A.locator('.urlbox').innerText()).trim();
-  for (const p of [B, C]) { await p.goto(url); await p.click('#splash'); await tap(p, '[data-a="join"]'); await wait(p, 'lobby'); }
-  await A.fill('#name-in', 'Anna'); await B.fill('#name-in', 'Bram'); await C.fill('#name-in', 'Cas'); await sleep(400);
-  for (const p of all) await tap(p, '[data-a="ready"]');
-  await sleep(300); await tap(A, '[data-a="toSides"]'); for (const p of all) await wait(p, 'sides');
+  // the host sets the game up before inviting anyone; the others only get ready
+  await A.goto(BASE); await A.click('#splash'); await tap(A, '[data-a="host"]'); await wait(A, 'hostsetup');
+  await A.fill('#name-in', 'Anna');
   await tap(A, '[data-a="rule"][data-k="finish"][data-v="first"]');
   await tap(A, '[data-a="rule"][data-k="style"][data-v="hacker"]');
+  await tap(A, '[data-a="setupDone"]'); await wait(A, 'hostwait');
+  const url = (await A.locator('.urlbox').innerText()).trim();
+  for (const p of [B, C]) { await p.goto(url); await p.click('#splash'); await tap(p, '[data-a="join"]'); await wait(p, 'lobby'); }
   await sleep(400);
   console.log('guest theme follows host:', await B.evaluate(() => document.documentElement.getAttribute('data-theme')));
-  for (const p of [B, C]) await tap(p, '[data-a="agree"][data-on="1"]');
+  await B.fill('#name-in', 'Bram'); await C.fill('#name-in', 'Cas'); await sleep(400);
+  for (const p of [B, C]) await tap(p, '[data-a="ready"]');
   await sleep(300); await tap(A, '[data-a="start"]');
   for (const p of all) { await wait(p, 'intro'); await tap(p, '[data-a="introDone"]'); }
   await wait(A, 'makerset');

@@ -20,7 +20,7 @@
   var STYLE_NAMES = { noir: 'Noir', hacker: 'Hacker', xmas: 'Christmas' };
   // Santa's sleigh and reindeer as one silhouette (the Christmas style flies it across the sky)
   var SLEIGH = "<svg viewBox='0 0 240 62' width='100%' fill='currentColor' aria-hidden='true'><path d='M52 24 L113 31 M52 24 L158 28 M52 24 L203 25' stroke='currentColor' stroke-width='1' fill='none'/><path d='M4 55 Q0 47 9 47 L60 47 Q69 47 73 37 L77 37 Q74 52 61 53 L13 53 Q9 53 11 57 Z'/><path d='M15 47 L18 31 Q19 27 24 27 L57 27 Q65 27 63 35 L61 47 Z'/><circle cx='25' cy='22' r='9'/><path d='M37 28 Q37 17 46 16 Q54 17 54 28 Z'/><circle cx='47' cy='12' r='5'/><path d='M42 10 L53 9 L59 2 Z'/><circle cx='59.5' cy='2.5' r='2'/><ellipse cx='105' cy='34' rx='13' ry='5.5'/><path d='M113 31 L119 23 L125 23 L127 26 L121 27 L117 35 Z'/><path d='M119 23 L116 15 M117 19 L113 17 M122 23 L123 14 M123 19 L127 16' stroke='currentColor' stroke-width='1.4' stroke-linecap='round' fill='none'/><path d='M112 37 L121 41 L126 39 M110 38 L117 44 M98 37 L89 40 L84 38 M100 38 L92 44' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round' fill='none'/><circle cx='92' cy='32' r='1.8'/><ellipse cx='150' cy='31' rx='13' ry='5.5'/><path d='M158 28 L164 20 L170 20 L172 23 L166 24 L162 32 Z'/><path d='M164 20 L161 12 M162 16 L158 14 M167 20 L168 11 M168 16 L172 13' stroke='currentColor' stroke-width='1.4' stroke-linecap='round' fill='none'/><path d='M157 34 L166 38 L171 36 M155 35 L162 41 M143 34 L134 37 L129 35 M145 35 L137 41' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round' fill='none'/><circle cx='137' cy='29' r='1.8'/><ellipse cx='195' cy='28' rx='13' ry='5.5'/><path d='M203 25 L209 17 L215 17 L217 20 L211 21 L207 29 Z'/><path d='M209 17 L206 9 M207 13 L203 11 M212 17 L213 8 M213 13 L217 10' stroke='currentColor' stroke-width='1.4' stroke-linecap='round' fill='none'/><path d='M202 31 L211 35 L216 33 M200 32 L207 38 M188 31 L179 34 L174 32 M190 32 L182 38' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round' fill='none'/><circle cx='182' cy='26' r='1.8'/><circle class='rudolph' cx='218' cy='20' r='2.3' fill='#FF3B3B'/></svg>";
-  var LS = { host: 'codebreaker.host.v3', guest: 'codebreaker.guest.v3', profile: 'codebreaker.profile.v1', tips: 'codebreaker.tips.v2', style: 'codebreaker.style.v1', sound: 'codebreaker.sound.v1', music: 'codebreaker.music.v1' };
+  var LS = { host: 'codebreaker.host.v3', guest: 'codebreaker.guest.v3', profile: 'codebreaker.profile.v1', tips: 'codebreaker.tips.v2', style: 'codebreaker.style.v1', sound: 'codebreaker.sound.v1', music: 'codebreaker.music.v1', tilt: 'codebreaker.tilt.v1' };
   var app = document.getElementById('app');
 
   var store = {
@@ -78,7 +78,7 @@
       players: { host: { name: cleanName(prof && prof.name), token: tok, ready: false, connected: true, id: null } },
       order: ['host'],
       rules: { turns: 2, scoring: 'maker', mode: 'own', finish: 'all', rows: 10, level: 'normal', pick: 'host', check: 'each', penalty: 1, hints: 2, hintCost: 1, style: localStyle() },
-      firstMaker: 'host', agreed: {}, scores: {}, history: [], makers: [], round: null, nextReady: {},
+      firstMaker: 'host', scores: {}, history: [], makers: [], round: null, nextReady: {},
       hintLog: {}, notices: []
     };
   }
@@ -101,7 +101,7 @@
     var R = G.round;
     delete G.players[pid];
     G.order = G.order.filter(function (p) { return p !== pid; });
-    delete G.agreed[pid]; delete G.nextReady[pid]; delete G.scores[pid];
+    delete G.nextReady[pid]; delete G.scores[pid];
     if (G.firstMaker === pid) G.firstMaker = 'host';
     if (R) {
       var n = R.n;
@@ -129,8 +129,9 @@
     checkNextReady(G);
     return true;
   }
-  function lobbyReady(G) { return G.order.length >= 2 && G.order.every(function (p) { var x = G.players[p]; return x.connected && x.ready && x.name; }); }
-  function sidesReady(G) { return G.order.length >= 2 && G.order.every(function (p) { return p === 'host' || (G.players[p].connected && G.agreed[p]); }); }
+  // The host sets the game up; it can start once the host has a name and every other player is in and ready.
+  function lobbyReady(G) { return G.order.length >= 2 && !!G.players.host.name && G.order.every(function (p) { var x = G.players[p]; return p === 'host' || (x.connected && x.ready && x.name); }); }
+  function unready(G) { G.order.forEach(function (p) { if (p !== 'host') G.players[p].ready = false; }); }
   function emptyBoard() { return { guesses: [], cur: [null, null, null, null], keys: [], state: 'guessing', log: [], check: 0, q: 0, cracked: false, turn: 0 }; }
   function startGame(G) {
     var len = G.order.length, idx = Math.max(0, G.order.indexOf(G.firstMaker));
@@ -240,24 +241,19 @@
     var myTurn = !!b && turnPid(R, bid) === who;
     switch (a.type) {
       case 'profile':
-        if (G.phase !== 'lobby' && G.phase !== 'sides') return false;
+        if (G.phase !== 'lobby') return false;
         if (typeof a.name === 'string') P.name = cleanName(a.name);
         if (okColor(a.token) && !G.order.some(function (p) { return p !== who && G.players[p].token === a.token; })) P.token = a.token;
         return true;
       case 'ready':
         if (G.phase !== 'lobby' || (a.on && !P.name)) return false;
         P.ready = !!a.on; return true;
-      case 'toSides':
-        if (!isHost || G.phase !== 'lobby' || !lobbyReady(G)) return false;
-        G.phase = 'sides'; G.agreed = {}; if (!G.players[G.firstMaker]) G.firstMaker = 'host'; return true;
-      case 'toLobby':
-        if (!isHost || G.phase !== 'sides') return false;
-        G.phase = 'lobby'; G.agreed = {}; return true;
       case 'firstMaker':
-        if (!isHost || G.phase !== 'sides' || !G.players[a.p]) return false;
-        G.firstMaker = a.p; G.agreed = {}; return true;
+        if (!isHost || G.phase !== 'lobby' || !G.players[a.p]) return false;
+        G.firstMaker = a.p; return true;
       case 'rules':
-        if (!isHost || G.phase !== 'sides') return false;
+        // only the host sets the game up; a change sends everyone who was ready back to look at it again
+        if (!isHost || G.phase !== 'lobby') return false;
         if ([1, 2, 3].indexOf(a.turns) >= 0) G.rules.turns = a.turns;
         if (a.mode === 'own' || a.mode === 'team') G.rules.mode = a.mode;
         if (a.finish === 'all' || a.finish === 'first') G.rules.finish = a.finish;
@@ -273,12 +269,10 @@
         if ([1, 2, 3].indexOf(a.penalty) >= 0) G.rules.penalty = a.penalty;
         if ([0, 1, 2, 3, 5].indexOf(a.hints) >= 0) G.rules.hints = a.hints;
         if ([1, 2, 3].indexOf(a.hintCost) >= 0) G.rules.hintCost = a.hintCost;
-        G.agreed = {}; return true;
-      case 'agree':
-        if (isHost || G.phase !== 'sides') return false;
-        G.agreed[who] = !!a.on; return true;
+        unready(G); return true;
       case 'start':
-        if (!isHost || G.phase !== 'sides' || !sidesReady(G)) return false;
+        if (!isHost || G.phase !== 'lobby' || !lobbyReady(G)) return false;
+        if (!G.players[G.firstMaker]) G.firstMaker = 'host';
         startGame(G); return true;
       case 'level':
         // the picker chooses; the host can choose for a picker whose phone is offline
@@ -375,7 +369,7 @@
       case 'rematch':
         if (!isHost || G.phase !== 'reveal' || R.n < G.makers.length) return false;
         G.order.slice().forEach(function (p) { if (!G.players[p].connected) removePlayer(G, p); });
-        G.round = null; G.makers = []; G.phase = 'lobby'; G.agreed = {}; return true;
+        G.round = null; G.makers = []; G.phase = 'lobby'; return true;
       case 'kick':
         if (!isHost || a.p === 'host' || !G.players[a.p] || G.players[a.p].connected) return false;
         if (R && R.maker === a.p && (G.phase === 'setcode' || G.phase === 'play')) return false;
@@ -826,8 +820,11 @@
     L.lastNotice = Math.max(L.lastNotice, max);
     if (fresh.length) { toast(fresh[fresh.length - 1].text, 5000); SFX.play('alert'); }
     var np = L.G ? L.G.order.length : 0;
-    if (L.nPlayers && np > L.nPlayers && L.G.phase === 'lobby') SFX.play('join');
+    if (L.nPlayers && np > L.nPlayers && L.G.phase === 'lobby') { SFX.play('join'); if (L.role === 'host') XFX.joined(); }
     L.nPlayers = np;
+    var sig = L.G ? JSON.stringify(L.G.rules) : '';
+    if (L.rulesSig && sig !== L.rulesSig && L.G.phase === 'lobby' && L.role === 'guest') toast(((L.G.players.host && L.G.players.host.name) || 'The host') + ' changed the settings. Have a look, then get ready again.', 4200);
+    L.rulesSig = sig;
   }
 
   // ---------- Christmas extras (Christmas style only): snowballs, Santa, reindeer, elves, presents, more snow ----------
@@ -1026,6 +1023,124 @@
       });
       SFX.play('dash');
     }
+    // ---------- the scene: painted layers behind every screen, each at its own depth ----------
+    // Built once and kept across screens; render() tells it which screen is up. Touch and tilt move the near layers more
+    // than the far ones (CSS eases every move), so the picture has depth.
+    var scene = null, near = null, aimT = 0, relax = null, tilt0 = null;
+    var DEPTH = { sky: 9, orbs: 16, glow: 12, far: 18, gifts: 26, drift: 34, near: 46 };
+    var ORBS = [[8, 14, 90, 'y'], [78, 9, 120, 'y'], [52, 22, 60, 'r'], [22, 38, 140, 'y'], [88, 34, 70, 'g'], [64, 48, 110, 'y'], [12, 60, 80, 'r'],
+      [40, 66, 54, 'y'], [84, 64, 96, 'y'], [30, 12, 46, 'g'], [60, 6, 70, 'y'], [70, 78, 62, 'r'], [5, 82, 110, 'y'], [46, 86, 76, 'y']];
+    // The paintings behind the screens (tools/art/make.py packs each sharp and soft). Every group of screens draws one at
+    // random and keeps it while you stay: home, the setup, each round, between rounds, the final score. Never one of the
+    // last three, so it keeps changing. The board screens show it out of focus, as if the eye is on the board.
+    var SKIES = ['tree', 'village', 'snowman', 'mountains', 'forest', 'lamp', 'houses', 'pine'];
+    var GROUP = { welcome: 'home', join: 'home', starting: 'home', hostsetup: 'setup', hostwait: 'setup', lobby: 'setup', final: 'final' };
+    var FOCUS = { join: 'dim', hostsetup: 'dim', hostwait: 'dim', lobby: 'dim', level: 'soft', makerset: 'soft', bwait: 'soft', bguess: 'soft', tteam: 'soft',
+      bscore: 'soft', bdone: 'soft', mwatch: 'soft', mscore: 'soft' };
+    var skies = [], skyOn = 0, skyGroup = null, skyRecent = [], skyDrop = null;
+    function buildScene() {
+      var orbs = ORBS.map(function (o, i) {
+        return '<i class="' + o[3] + '" style="left:' + o[0] + '%;top:' + o[1] + '%;width:' + o[2] + 'px;height:' + o[2] + 'px;--d:' + (5 + (i * 7) % 6) + 's;--dl:-' + ((i * 3) % 7) + 's;--o:' + (0.35 + (i % 4) * 0.12).toFixed(2) + ';--dx:' + ((i % 2 ? 1 : -1) * (6 + i % 5 * 3)) + 'px;--dy:' + (-(6 + i % 4 * 4)) + 'px"></i>';
+      }).join('');
+      var glints = '';
+      for (var i = 0; i < 14; i++) glints += '<i style="left:' + rnd(8, 92).toFixed(1) + '%;top:' + rnd(18, 70).toFixed(0) + '%;--d:' + rnd(2.4, 4.6).toFixed(1) + 's;--dl:-' + rnd(0, 4).toFixed(1) + 's"></i>';
+      scene = document.createElement('div'); scene.id = 'xscene'; scene.setAttribute('aria-hidden', 'true');
+      scene.innerHTML = '<div class="xs xs-sky" data-d="sky"><u><i></i><s></s></u><b></b></div><div class="xs xs-sky" data-d="sky"><u><i></i><s></s></u><b></b></div>' +
+        '<div class="xs xs-orbs" data-d="orbs">' + orbs + '</div><div class="xs xs-glow" data-d="glow"></div>' +
+        '<div class="xs xs-far" data-d="far"></div><div class="xs xs-gifts" data-d="gifts"></div><div class="xs xs-drift" data-d="drift">' + glints + '</div>';
+      document.body.insertBefore(scene, document.body.firstChild);
+      skies = scene.querySelectorAll('.xs-sky'); skyOn = 0; skyGroup = null;
+      near = document.createElement('div'); near.id = 'xnear'; near.setAttribute('aria-hidden', 'true'); near.className = 'xs'; near.setAttribute('data-d', 'near');
+      var ns = '';
+      for (var j = 0; j < 5; j++) { var sz = rnd(46, 96); ns += '<i style="left:' + rnd(0, 92).toFixed(0) + '%;width:' + sz.toFixed(0) + 'px;height:' + sz.toFixed(0) + 'px;--d:' + rnd(11, 19).toFixed(1) + 's;--dl:-' + rnd(0, 18).toFixed(1) + 's;--dx:' + rnd(-60, 60).toFixed(0) + 'px;opacity:' + rnd(0.35, 0.7).toFixed(2) + '"></i>'; }
+      near.innerHTML = ns;
+      document.body.appendChild(near);
+    }
+    function pickSky() {
+      var pool = SKIES.filter(function (k) { return skyRecent.indexOf(k) < 0; }), k = pick(pool);
+      skyRecent.push(k); if (skyRecent.length > 3) skyRecent.shift();
+      return k;
+    }
+    // the other layer takes the new painting and fades in over the old one; the old one lets go of its picture after
+    function showSky(k) {
+      var old = skies[skyOn], nu = skies[1 - skyOn];
+      nu.setAttribute('data-bg', k);
+      nu.classList.add('on'); old.classList.remove('on'); skyOn = 1 - skyOn;
+      clearTimeout(skyDrop); skyDrop = setTimeout(function () { if (!old.classList.contains('on')) old.removeAttribute('data-bg'); }, 1600);
+    }
+    function setScene(key) {
+      if (!on()) return;
+      if (!scene || !scene.parentNode) buildScene();
+      var k = kind(key || ''), g = GROUP[k] || (k === 'between' ? 'between' : 'round') + key.slice(k.length).split(':').slice(0, 2).join(':');
+      if (g !== skyGroup) { skyGroup = g; showSky(pickSky()); }
+      scene.setAttribute('data-f', FOCUS[k] || 'open');
+      if (WAITING[k] && !tiltOffered && !tiltT && tiltAsk() && tiltPref == null) tiltT = setTimeout(offerTilt, 3000);
+    }
+    function aim(x, y) {
+      if (!scene || reduced) return;
+      x = Math.max(-1, Math.min(1, x)); y = Math.max(-1, Math.min(1, y));
+      var els = scene.querySelectorAll('[data-d]');
+      for (var i = 0; i < els.length; i++) {
+        var d = DEPTH[els[i].getAttribute('data-d')] || 0;
+        els[i].style.transform = 'translate3d(' + (-x * d).toFixed(1) + 'px,' + (-y * d * 0.45).toFixed(1) + 'px,0)';
+      }
+      if (near) near.style.transform = 'translate3d(' + (-x * DEPTH.near).toFixed(1) + 'px,' + (-y * DEPTH.near * 0.45).toFixed(1) + 'px,0)';
+    }
+    // a touch leans the picture towards it; it settles back a moment later
+    function lean(e) {
+      if (!on() || !scene) return;
+      var now = Date.now();
+      if (now - aimT < 60) return;
+      aimT = now;
+      aim((e.clientX / window.innerWidth - 0.5) * 1.6, (e.clientY / window.innerHeight - 0.5) * 1.2);
+      clearTimeout(relax); relax = setTimeout(function () { aim(0, 0); }, 2600);
+    }
+    document.addEventListener('pointermove', lean, { passive: true });
+    // tilting the phone: measured from how it is held. Most phones give the tilt to any page; an iPhone only after asking,
+    // and it only asks from a tap. So the Christmas style offers it once, from a sheet, while the player waits (WAITING);
+    // after a yes it is asked again quietly with the first tap of a later visit (an iPhone may or may not still know).
+    var WAITING = { welcome: 1, lobby: 1, bwait: 1, between: 1 };
+    var tiltPref = store.get(LS.tilt), tiltSeen = false, tiltOffered = false, tiltTried = false, tiltT = 0;
+    // (Chrome has the same call but gives the tilt anyway; a computer has none to give: so a touch screen with no tilt yet)
+    function needsAsk() {
+      return !!(window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function' && window.matchMedia && matchMedia('(pointer:coarse)').matches);
+    }
+    function tiltAsk() { return on() && !reduced && !tiltSeen && needsAsk(); }
+    function offerTilt() {
+      tiltT = 0;
+      if (!tiltAsk() || tiltOffered || tiltPref != null || !WAITING[kind(L.prevKey || '')]) return;
+      var busy = L.sheet || L.toast || document.getElementById('splash') || Date.now() - lastTap < 2500 ||
+        (document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName));
+      if (busy) { tiltT = setTimeout(offerTilt, 3000); return; }
+      tiltOffered = true; L.sheet = 'tilt'; render();
+    }
+    function tiltSet(v) { tiltPref = v; store.set(LS.tilt, v); if (v === 'no') aim(0, 0); }
+    // called from a tap: on an iPhone this is what makes it ask
+    function tiltAllow(quiet) {
+      tiltOffered = true;
+      if (!needsAsk()) { tiltSet('yes'); if (!quiet) toast('Tilt your phone: the scene moves with it'); return; }
+      try {
+        DeviceOrientationEvent.requestPermission().then(function (r) {
+          tiltSet(r === 'granted' ? 'yes' : 'no');
+          if (!quiet) toast(r === 'granted' ? 'Tilt your phone: the scene moves with it' : 'No tilt then. You can turn it on in How to play');
+        }, function () { if (!quiet) toast('Your phone didn’t allow tilting'); });
+      } catch (e) {}
+    }
+    function tiltTap() {
+      if (tiltTried || tiltPref !== 'yes' || !tiltAsk()) return;
+      tiltTried = true; tiltAllow(true);
+    }
+    window.addEventListener('deviceorientation', function (e) {
+      if (!on() || !scene || e.gamma == null || e.beta == null) return;
+      tiltSeen = true;
+      if (tiltPref === 'no') return;
+      if (!tilt0) tilt0 = { g: e.gamma, b: e.beta };
+      tilt0.g += (e.gamma - tilt0.g) * 0.01; tilt0.b += (e.beta - tilt0.b) * 0.01;   // slowly forgets how it is held
+      var now = Date.now();
+      if (now - aimT < 90) return;
+      aimT = now; clearTimeout(relax);
+      aim((e.gamma - tilt0.g) / 20, (e.beta - tilt0.b) / 20);
+    }, { passive: true });
     // ---------- the snowball fight between phones ----------
     // someone threw a snowball at this screen, or made it snow on it
     function hit(k, from) {
@@ -1117,9 +1232,8 @@
         setTimeout(function () { team(true); }, 1800);
         setTimeout(function () { santa('Ho ho ho! Merry Christmas!', 'b'); }, 2600);
       } else if (b === 'between') setTimeout(function () { elfPop(pick(['Ready for more?', 'Next round!', 'Hee hee!'])); }, 900);
-      else if (b === 'lobby' && a === 'hostwait') elfPop('A new elf!');
     }
-    document.addEventListener('pointerdown', function (e) { lastTap = Date.now(); if (on() && !reduced) burst(e.clientX, e.clientY, null, 7, 60, 650); }, { passive: true });
+    document.addEventListener('pointerdown', function (e) { lastTap = Date.now(); lean(e); if (on() && !reduced) burst(e.clientX, e.clientY, null, 7, 60, 650); }, { passive: true });
     // ?xmasdemo shows each visitor on demand (window.cbXmas); ?xmasdemo=loop plays them one after another
     if (/[?&]xmasdemo/.test(location.search)) {
       window.cbXmas = { santa: santa, snowball: snowball, elfPop: elfPop, snowman: snowman, rudolph: rudolph, team: team, elfPeek: elfPeek, presents: presents, gust: gust, dash: dash, hit: hit, out: out };
@@ -1130,7 +1244,12 @@
         setInterval(function () { if (!document.getElementById('splash') && on()) { crystals(); demo[di++ % demo.length](); } }, 5000);
       }
     }
-    return { cue: cue, santa: santa, snowball: snowball, presents: presents, gust: gust, dash: dash, crystals: crystals, hit: hit, out: out };
+    return { cue: cue, santa: santa, snowball: snowball, presents: presents, gust: gust, dash: dash, crystals: crystals, hit: hit, out: out, scene: setScene,
+      joined: function () { if (on() && !reduced) elfPop('A new elf!'); },
+      tiltAllow: tiltAllow, tiltTap: tiltTap, tiltSet: tiltSet,
+      sky: function () { return (skies.length && skies[skyOn].getAttribute('data-bg')) || 'houses'; },
+      tiltable: function () { return on() && !reduced && !!window.DeviceOrientationEvent && !!(window.matchMedia && matchMedia('(pointer:coarse)').matches); },
+      tiltOn: function () { return tiltPref === 'yes' || (tiltPref == null && tiltSeen); } };
   })();
 
   // ---------- host networking ----------
@@ -1142,11 +1261,13 @@
     if (saved && saved.G && saved.code) {
       H.code = saved.code; H.G = saved.G; H.resuming = true;
       H.G.order.forEach(function (p) { if (p !== 'host') H.G.players[p].connected = false; });
+      if (H.G.phase === 'sides') H.G.phase = 'lobby';
       if (H.G.phase === 'lobby') H.G.order.slice().forEach(function (p) { if (p !== 'host') removePlayer(H.G, p); });
     } else {
       H.code = randCode(); H.G = newGame(H.code, store.get(LS.profile) || {}); H.resuming = false;
     }
     H.conns = {}; L.code = H.code; H.retries = 0; H.opened = false;
+    L.hostView = H.resuming ? 'lobby' : 'setup';
     render();
     openHostPeer();
   }
@@ -1617,6 +1738,12 @@
   }
 
   // Effects and music switch on and off on their own: each lit button is on.
+  // the Christmas scene can follow the phone's tilt (an iPhone asks first)
+  function tiltRow(lw) {
+    var on = XFX.tiltOn();
+    return '<div style="display:flex;align-items:center;gap:10px;margin-top:10px"><span class="lab" style="flex:none' + (lw ? ';width:' + lw + 'px' : '') + '">TILT</span><div class="segs">' +
+      '<button class="seg' + (on ? ' on' : '') + '" data-a="tilt" data-v="' + (on ? 'off' : 'on') + '" aria-pressed="' + on + '">Scene follows the phone</button></div></div>';
+  }
   function audioRow(lw) {
     var b = function (a, label, on) { return '<button class="seg' + (on ? ' on' : '') + '" data-a="' + a + '" data-v="' + (on ? 'off' : 'on') + '" aria-pressed="' + on + '">' + label + '</button>'; };
     return '<div style="display:flex;align-items:center;gap:10px"><span class="lab" style="flex:none' + (lw ? ';width:' + lw + 'px' : '') + '">AUDIO</span><div class="segs">' + b('sound', 'Effects', SFX.on()) + b('music', 'Music', SFX.musicOn()) + '</div></div>';
@@ -1666,46 +1793,19 @@
       '<div style="color:var(--mut);font-size:15px;max-width:300px;line-height:1.45">' + (L.err ? esc(L.err) : 'Setting up the connection ' + dots) + '</div>' +
       '<button class="btn btn-g sm" style="width:auto;padding:0 20px" data-a="leave">Cancel</button></div>';
   }
-  function scrHostWait() {
-    var tiles = L.code.split('').map(function (ch) { return '<div class="disp" style="width:58px;height:68px;border-radius:14px;background:#0B0B0D;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center;font-size:36px;font-weight:800;color:var(--ink)">' + esc(ch) + '</div>'; }).join('');
-    return '<div class="scr" data-k="hostwait">' +
-      '<div class="hdr" style="justify-content:flex-start;gap:6px"><button class="back" data-a="leave" aria-label="End game">' + I.back + '</button><h1 class="disp" style="margin:0;font-size:22px;font-weight:700">Your game</h1></div>' +
-      '<div class="wood" style="border-radius:24px;padding:18px;display:flex;flex-direction:column;align-items:center;gap:14px">' +
-      '<div class="lab">GAME CODE</div><div style="display:flex;gap:10px">' + tiles + '</div><div class="qr">' + qrSvg(joinUrl(L.code)) + '</div>' +
-      '<div style="font-size:13px;color:var(--mut);text-align:center">Scan with another phone’s camera, or send the link. Up to ' + (MAX_PLAYERS - 1) + ' players can join.</div></div>' +
-      shareBlock() +
-      '<div style="display:flex;flex-direction:column;gap:10px"><div class="lab">PLAYERS</div>' + playerRow('host', '<span class="chip brass">HOST</span>') +
-      '<div class="card" style="background:none;box-shadow:none;border:1.5px dashed rgba(255,255,255,.2)"><div style="position:relative;width:28px;height:28px"><div class="hole" style="width:28px;height:28px"></div><div style="position:absolute;inset:0;border-radius:50%;border:2px solid var(--gold);animation:ring 1.6s ease-out infinite"></div></div><div style="flex:1;font-size:15px;color:#D4D4D8">Waiting for players</div><span style="color:var(--gold)">' + dots + '</span></div></div>' +
-      connBanner() + '</div>';
-  }
-  function scrLobby() {
-    var G = L.G, mine = P(me()), host = L.role === 'host';
-    var name = L.nameDraft !== null ? L.nameDraft : mine.name;
+  // ---------- setting a game up: the host chooses everything, the others see it and get ready ----------
+  function nameColourHtml(G) {
+    var mine = P(me()), name = L.nameDraft !== null ? L.nameDraft : mine.name, locked = mine.ready && me() !== 'host';
     var toks = COLORS.map(function (c) {
       var owner = G.order.filter(function (p) { return p !== me() && P(p).token === c; })[0], sel = c === mine.token;
-      return '<button class="tok' + (sel ? ' sel' : '') + '" data-a="token" data-c="' + c + '"' + (owner || mine.ready ? ' disabled' : '') + ' aria-pressed="' + sel + '" aria-label="' + CN[c] + (owner ? ', taken by ' + nm(owner) : '') + '"><div class="peg ' + c + '"></div><span>' + (owner ? (P(owner).name ? nm(owner) : 'Taken') : CN[c]) + '</span></button>';
+      return '<button class="tok' + (sel ? ' sel' : '') + '" data-a="token" data-c="' + c + '"' + (owner || locked ? ' disabled' : '') + ' aria-pressed="' + sel + '" aria-label="' + CN[c] + (owner ? ', taken by ' + nm(owner) : '') + '"><div class="peg ' + c + '"></div><span>' + (owner ? (P(owner).name ? nm(owner) : 'Taken') : CN[c]) + '</span></button>';
     }).join('');
-    var list = G.order.map(function (p) {
-      var x = P(p);
-      var right = x.ready ? I.check : '<span style="color:var(--mut);font-size:13px">' + (x.name ? 'Getting ready' : 'Choosing a name') + '</span>';
-      return playerRow(p, (p === 'host' ? '<span class="chip brass" style="font-size:10px">HOST</span>' : '') + right);
-    }).join('');
-    var canReady = cleanName(name).length > 0, allReady = lobbyReady(G), btns = '';
-    if (!mine.ready) btns = '<button class="btn btn-p" data-a="ready"' + (canReady ? '' : ' disabled') + '>' + (canReady ? 'I’m ready' : 'Enter a name first') + '</button>';
-    else if (host) btns = '<button class="btn btn-p" data-a="toSides"' + (allReady ? '' : ' disabled') + '>' + (allReady ? 'Everyone’s in: set up the game ' + I.arrow : (G.order.length < 2 ? 'Waiting for players to join' : 'Waiting for everyone to be ready')) + '</button><button class="linkbtn" data-a="unready">Change my name or colour</button>';
-    else btns = '<button class="btn btn-g" disabled>Waiting for ' + nm('host') + ' to continue ' + dots + '</button><button class="linkbtn" data-a="unready">Change my name or colour</button>';
-    return '<div class="scr" data-k="lobby" style="gap:18px">' +
-      '<div class="hdr"><div class="hl" style="font-size:14px">Game ' + esc(G.code) + '</div><div style="display:flex;align-items:center;gap:8px"><div class="chip" style="background:rgba(74,222,128,.12);color:#86EFAC;letter-spacing:0;font-weight:600;font-size:12px"><span style="width:7px;height:7px;border-radius:50%;background:#4ADE80"></span>' + G.order.length + ' player' + (G.order.length === 1 ? '' : 's') + '</div>' + helpBtn() + '</div></div>' +
-      connBanner() +
-      '<div style="display:flex;flex-direction:column;gap:10px"><h1 class="disp t" style="font-size:28px">What should we call you?</h1>' +
-      '<label for="name-in" class="lab" style="margin-top:6px">YOUR NAME</label><input id="name-in" class="namein" value="' + esc(name) + '" maxlength="14" autocomplete="nickname" enterkeyhint="done"' + (mine.ready ? ' readonly' : '') + '></div>' +
-      '<div style="display:flex;flex-direction:column;gap:12px"><div class="lab">YOUR COLOUR</div><div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px">' + toks + '</div></div>' +
-      '<div style="display:flex;flex-direction:column;gap:8px"><div style="display:flex;justify-content:space-between;align-items:center"><div class="lab">PLAYERS</div>' +
-      (host && G.order.length < MAX_PLAYERS ? '<button class="linkbtn" style="min-height:32px;font-size:14px;display:flex;align-items:center;gap:4px" data-a="invite">' + I.plus + 'Invite more</button>' : '') + '</div>' + list + '</div>' +
-      '<div class="bottom" style="flex-direction:column">' + btns + '</div></div>';
+    return '<div style="display:flex;flex-direction:column;gap:10px"><label for="name-in" class="lab">YOUR NAME</label><input id="name-in" class="namein" value="' + esc(name) + '" maxlength="14" autocomplete="nickname" enterkeyhint="done"' + (locked ? ' readonly' : '') + '></div>' +
+      '<div style="display:flex;flex-direction:column;gap:12px"><div class="lab">YOUR COLOUR</div><div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px">' + toks + '</div></div>';
   }
-  function scrSides() {
-    var G = L.G, host = L.role === 'host', rounds = G.order.length * G.rules.turns, r = G.rules, multi = G.order.length > 2;
+  // every setting, for the host to change
+  function settingsCard(G) {
+    var host = L.role === 'host', r = G.rules, rounds = G.order.length * r.turns;
     var seg = function (key, vals, labels) {
       return '<div class="segs">' + vals.map(function (v, i) {
         var on = (key === 'level' ? gameLevel(G) : G.rules[key]) === v;
@@ -1714,44 +1814,92 @@
     };
     var sw = function (key, label) { var on = G.rules[key]; return '<button class="sw' + (on ? ' on' : '') + '" role="switch" aria-checked="' + on + '" aria-label="' + label + '"' + (host ? ' data-a="toggle" data-k="' + key + '"' : ' disabled') + '><i></i></button>'; };
     var line = function (label, sub, ctrl) { return '<div style="display:flex;flex-direction:column;gap:8px"><div><div style="font-size:14px;color:#E4E4E7">' + label + '</div>' + (sub ? '<div style="font-size:12px;color:var(--dim);margin-top:2px;line-height:1.4">' + sub + '</div>' : '') + '</div>' + ctrl + '</div>'; };
-    var players = G.order.map(function (p) {
-      var first = G.firstMaker === p, x = P(p);
-      var right = (first ? '<span class="chip steel" style="font-size:10px">MAKES FIRST</span>' : '') +
-        (p === 'host' ? '' : (!x.connected ? (host ? '<button class="btn btn-g sm" style="width:auto;padding:0 10px" data-a="kick" data-p="' + p + '">Remove</button>' : '<span style="font-size:12px;color:#FCD34D">offline</span>') : (G.agreed[p] ? I.check : '<span style="color:var(--mut)">' + dots + '</span>')));
-      return '<div class="card" style="padding:4px 12px 4px 4px' + (first ? ';box-shadow:inset 0 0 0 2px var(--sel)' : '') + '"><button style="flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:44px;padding-left:8px;text-align:left"' + (host ? ' data-a="firstMaker" data-p="' + p + '"' : ' tabindex="-1"') + ' aria-pressed="' + first + '" aria-label="' + (x.name ? nm(p) : 'Player') + ' makes the code first"><div class="peg ' + x.token + '" style="width:28px;height:28px"></div><div style="flex:1;min-width:0;font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + who(p) + '</div></button>' + right + '</div>';
-    }).join('');
-    var bottom;
-    if (host) {
-      var waiting = G.order.filter(function (p) { return p !== 'host' && !G.agreed[p]; }).map(nm);
-      bottom = '<div style="text-align:center;font-size:14px;color:var(--mut);min-height:20px">' + (waiting.length ? 'Waiting for ' + waiting.join(', ') + ' to agree ' + dots : 'Everyone agrees') + '</div>' +
-        '<button class="btn btn-p" data-a="start"' + (sidesReady(G) ? '' : ' disabled') + '>Start the game</button>';
-    } else {
-      bottom = G.agreed[me()]
-        ? '<div style="display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;color:var(--mut)">' + I.check + 'You agreed. ' + nm('host') + ' starts the game.</div><button class="btn btn-g" data-a="agree" data-on="0">Change my mind</button>'
-        : '<div style="text-align:center;font-size:14px;color:var(--mut)">' + nm('host') + ' picks who starts and the settings</div><button class="btn btn-p" data-a="agree" data-on="1">I agree, let’s play</button>';
-    }
-    return '<div class="scr" data-k="sides">' +
-      '<div class="hdr"><div class="hl" style="font-size:14px">Game ' + esc(G.code) + '</div>' + helpBtn() + '</div>' + connBanner() +
-      '<div><h1 class="disp t">Who hides the code first?</h1><p class="sub">The Codemaker role then passes to the next player every round.</p></div>' +
-      '<div style="display:flex;flex-direction:column;gap:8px">' + players +
-      (host ? '<div style="display:flex;gap:8px"><button class="btn btn-g sm" data-a="toss">' + I.dice + 'Pick at random</button>' + (G.order.length < MAX_PLAYERS ? '<button class="btn btn-g sm" data-a="toLobby">' + I.plus + 'Add players</button>' : '') + '</div>' : '') + '</div>' +
-      '<div style="border-radius:20px;padding:16px;background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);display:flex;flex-direction:column;gap:16px">' +
-      '<div style="display:flex;align-items:center;justify-content:space-between"><div class="lab">SETTINGS</div><div style="font-size:12px;color:var(--mut2)">' + (host ? 'You choose' : nm('host') + ' chooses') + '</div></div>' +
+    return '<div style="border-radius:20px;padding:16px;background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);display:flex;flex-direction:column;gap:16px">' +
+      '<div class="lab">GAME SETTINGS</div>' +
       line('Style', 'Everyone in this game sees the same style.', seg('style', ['noir', 'hacker', 'xmas'], ['Noir', 'Hacker', 'Christmas'])) +
-      line('Turns as Codemaker', 'Each player · ' + rounds + ' rounds in total', seg('turns', [1, 2, 3])) +
+      line('Turns as Codemaker', 'How often each player hides the code' + (G.order.length > 1 ? ' · ' + rounds + ' rounds in total' : ''), seg('turns', [1, 2, 3])) +
       line('Scoring', r.scoring === 'breaker' ? 'Codebreakers score: the fewer guesses, the more points. With ' + r.rows + ' rows, cracking it on guess 1 is worth ' + r.rows + ', on the last row 1, not cracked 0. The Codemaker scores nothing.' : 'As in the original board game: the Codemaker gets 1 point for every guess the Codebreakers need, +1 for a code that’s never cracked. Codebreakers score nothing.', seg('scoring', ['maker', 'breaker'], ['Codemaker scores', 'Codebreakers score'])) +
-      (multi ? line('Codebreakers play on', r.mode === 'team' ? 'One shared board: Codebreakers take turns, one row each, and crack the code together.' : 'Their own board: everyone races to crack the same code.', seg('mode', ['own', 'team'], ['Own boards', 'One shared board'])) : '') +
-      (multi && r.mode === 'own' ? line('Round ends', r.finish === 'first' ? 'As soon as one Codebreaker cracks the code. The Codemaker scores only the winner’s guesses.' : 'When every Codebreaker has cracked the code or run out of rows.', seg('finish', ['all', 'first'], ['When all are done', 'First to crack'])) : '') +
-      line('Rows to crack the code', '', seg('rows', [8, 10, 12])) +
       (r.pick === 'breaker' ? '' : line('Level', lvText(gameLevel(G)) + ' in the code' + (LV[gameLevel(G)].x > 1 ? ', points ×' + LV[gameLevel(G)].x : '') + '.', seg('level', LEVELS, LEVELS.map(function (l) { return LV[l].name; })))) +
       '<div style="display:flex;align-items:center;gap:12px;min-height:44px"><div style="flex:1"><div style="font-size:14px;color:#E4E4E7">Codebreakers pick the level</div><div style="font-size:12px;color:var(--dim);margin-top:2px;line-height:1.4">' +
       (r.pick === 'breaker' ? 'Every round the Codebreaker who is furthest behind picks: Normal, Hard, Expert or Insane, worth ×1, ×2, ×3 or ×4 points. A way to catch up. It comes with “Codebreakers score”.' : 'A chance to catch up: the Codebreaker who is behind picks a harder level for more points. Turning this on sets Scoring to “Codebreakers score”.') + '</div></div>' +
       '<button class="sw' + (r.pick === 'breaker' ? ' on' : '') + '" role="switch" aria-checked="' + (r.pick === 'breaker') + '" aria-label="Codebreakers pick the level"' + (host ? ' data-a="rule" data-k="pick" data-v="' + (r.pick === 'breaker' ? 'host' : 'breaker') + '"' : ' disabled') + '><i></i></button></div>' +
+      line('With 3 or more players, Codebreakers play on', r.mode === 'team' ? 'One shared board: Codebreakers take turns, one row each, and crack the code together.' : 'Their own board: everyone races to crack the same code.', seg('mode', ['own', 'team'], ['Own boards', 'One shared board'])) +
+      (r.mode === 'own' ? line('Round ends', r.finish === 'first' ? 'As soon as one Codebreaker cracks the code. The Codemaker scores only the winner’s guesses.' : 'When every Codebreaker has cracked the code or run out of rows.', seg('finish', ['all', 'first'], ['When all are done', 'First to crack'])) : '') +
+      line('Rows to crack the code', '', seg('rows', [8, 10, 12])) +
       line('Score check', r.check === 'each' ? 'A wrong score can’t be handed back, and everyone sees it was corrected. The app only says it’s wrong, not why.' : (r.check === 'reveal' ? 'Mistakes are shown when the code is revealed.' : 'Nothing is checked: the Codemaker is trusted.'), seg('check', ['off', 'reveal', 'each'], ['Off', 'At reveal', 'Every guess'])) +
       (r.check === 'each' ? line('Penalty for a wrong score', 'Taken off the Codemaker for every wrong attempt', seg('penalty', [1, 2, 3], ['1 pt', '2 pts', '3 pts'])) : '') +
       line('Hints per player', 'For the whole game. A hint explains one of your earlier key pegs, e.g. “guess 3, position 2 was right”. It never reveals a colour you haven’t played.', seg('hints', [0, 1, 2, 3, 5], ['Off', '1', '2', '3', '5'])) +
-      (r.hints ? line('Hint cost', 'Points taken off the player who asks', seg('hintCost', [1, 2, 3], ['1 pt', '2 pts', '3 pts'])) : '') +
-      '</div><div class="bottom" style="flex-direction:column">' + bottom + '</div></div>';
+      (r.hints ? line('Hint cost', 'Points taken off the player who asks', seg('hintCost', [1, 2, 3], ['1 pt', '2 pts', '3 pts'])) : '') + '</div>';
+  }
+  // the settings at a glance, for everyone in the lobby
+  function rulesList(G) {
+    var r = G.rules, lv = gameLevel(G), rows = [
+      ['Style', STYLE_NAMES[r.style] || 'Noir'],
+      ['Rounds', r.turns + ' turn' + (r.turns > 1 ? 's' : '') + ' each as Codemaker' + (G.order.length > 1 ? ' · ' + G.order.length * r.turns + ' rounds' : '')],
+      ['Scoring', r.scoring === 'breaker' ? 'Codebreakers score' : 'Codemaker scores'],
+      ['Level', r.pick === 'breaker' ? 'The one behind picks it, ×1 to ×4' : LV[lv].name + ' · ' + lvText(lv) + (LV[lv].x > 1 ? ' · ×' + LV[lv].x : '')],
+      ['Rows', String(r.rows)],
+      ['Score check', r.check === 'each' ? 'Every guess · ' + fmt(-r.penalty) + ' for a wrong score' : (r.check === 'reveal' ? 'At reveal' : 'Off')],
+      ['Hints', r.hints ? r.hints + ' each · ' + fmt(-r.hintCost) + ' per hint' : 'Off']
+    ];
+    if (G.order.length > 2) rows.push(['Codebreakers', r.mode === 'team' ? 'One shared board' : 'Own boards' + (r.finish === 'first' ? ' · first to crack wins' : '')]);
+    rows.push(['First Codemaker', P(G.firstMaker) ? who(G.firstMaker) : nm('host')]);
+    return '<div class="rlist">' + rows.map(function (x) { return '<div class="rr"><span>' + x[0] + '</span><b>' + esc(x[1]) + '</b></div>'; }).join('') + '</div>';
+  }
+  // the host's first screen: their name and colour, and every setting, before anyone is invited
+  function scrHostSetup() {
+    var G = L.G, mine = P(me()), name = L.nameDraft !== null ? L.nameDraft : mine.name, ok = cleanName(name).length > 0, joined = G.order.length > 1;
+    return '<div class="scr" data-k="hostsetup" style="gap:18px">' +
+      '<div class="hdr" style="justify-content:flex-start;gap:6px"><button class="back" data-a="' + (joined ? 'setupDone' : 'leave') + '" aria-label="' + (joined ? 'Back to the players' : 'End game') + '">' + I.back + '</button><h1 class="disp" style="margin:0;font-size:22px;font-weight:700;flex:1">' + (joined ? 'Game settings' : 'New game') + '</h1>' + helpBtn() + '</div>' + connBanner() +
+      '<p class="sub" style="margin:0">You’re the host: set the game up' + (joined ? '. Changing a setting asks everyone to get ready again.' : ', then invite the others. They see these settings and only have to get ready.') + '</p>' +
+      nameColourHtml(G) + settingsCard(G) +
+      '<div class="bottom" style="flex-direction:column"><button class="btn btn-p" data-a="setupDone"' + (ok ? '' : ' disabled') + '>' + (ok ? (joined ? 'Back to the players ' : 'Invite players ') + I.arrow : 'Enter your name first') + '</button></div></div>';
+  }
+  // who is in, who is ready, and who hides the code first (the host taps a player)
+  function lobbyPlayers(G) {
+    var host = L.role === 'host';
+    return G.order.map(function (p) {
+      var first = G.firstMaker === p, x = P(p);
+      var right = (first ? '<span class="chip steel" style="font-size:10px">MAKES FIRST</span>' : '') + (p === 'host' ? '<span class="chip brass" style="font-size:10px">HOST</span>'
+        : (!x.connected ? (host ? '<button class="btn btn-g sm" style="width:auto;padding:0 10px" data-a="kick" data-p="' + p + '">Remove</button>' : '<span style="font-size:12px;color:#FCD34D">offline</span>')
+          : (x.ready ? I.check : '<span style="color:var(--mut);font-size:13px">' + (x.name ? 'Getting ready' : 'Choosing a name') + '</span>')));
+      return '<div class="card" style="padding:4px 12px 4px 4px' + (first ? ';box-shadow:inset 0 0 0 2px var(--sel)' : '') + '"><button style="flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:44px;padding-left:8px;text-align:left"' + (host ? ' data-a="firstMaker" data-p="' + p + '"' : ' tabindex="-1"') + ' aria-pressed="' + first + '" aria-label="' + (x.name ? nm(p) : 'Player') + ' makes the code first"><div class="peg ' + tok(p) + '" style="width:28px;height:28px"></div><div style="flex:1;min-width:0;font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (x.name ? (p === me() ? nm(p) + ' <span style="color:var(--mut);font-weight:400">(you)</span>' : nm(p)) : '<span style="color:var(--mut);font-weight:400">Joining…</span>') + '</div></button><div style="display:flex;align-items:center;gap:6px;flex:none">' + right + '</div></div>';
+    }).join('');
+  }
+  // the host's lobby: invite, see everyone get ready, start
+  function scrHostWait() {
+    var G = L.G, guests = G.order.filter(function (p) { return p !== 'host'; }), ready = lobbyReady(G);
+    var waiting = guests.filter(function (p) { return !P(p).ready || !P(p).connected; });
+    var tiles = L.code.split('').map(function (ch) { return '<div class="disp" style="width:58px;height:68px;border-radius:14px;background:#0B0B0D;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center;font-size:36px;font-weight:800;color:var(--ink)">' + esc(ch) + '</div>'; }).join('');
+    var invite = guests.length ? '' : '<div class="wood" style="border-radius:24px;padding:18px;display:flex;flex-direction:column;align-items:center;gap:14px">' +
+      '<div class="lab">GAME CODE</div><div style="display:flex;gap:10px">' + tiles + '</div><div class="qr">' + qrSvg(joinUrl(L.code)) + '</div>' +
+      '<div style="font-size:13px;color:var(--mut);text-align:center">Scan with another phone’s camera, or send the link. Up to ' + (MAX_PLAYERS - 1) + ' players can join.</div></div>' + shareBlock();
+    var btn = !guests.length ? '<button class="btn btn-g" disabled>Waiting for players to join ' + dots + '</button>'
+      : (ready ? '<button class="btn btn-p" data-a="start">Start the game ' + I.arrow + '</button>'
+        : '<button class="btn btn-g" disabled>Waiting for ' + waiting.map(function (p) { return P(p).name ? nm(p) : 'a new player'; }).join(', ') + ' ' + dots + '</button>');
+    return '<div class="scr" data-k="hostwait" style="gap:18px">' +
+      '<div class="hdr" style="justify-content:flex-start;gap:6px"><button class="back" data-a="leave" aria-label="End game">' + I.back + '</button><h1 class="disp" style="margin:0;font-size:22px;font-weight:700;flex:1">Your game ' + esc(G.code) + '</h1>' + helpBtn() + '</div>' + connBanner() + invite +
+      '<div style="display:flex;flex-direction:column;gap:8px"><div style="display:flex;justify-content:space-between;align-items:center"><div class="lab">PLAYERS</div>' +
+      (guests.length && G.order.length < MAX_PLAYERS ? '<button class="linkbtn" style="min-height:32px;font-size:14px;display:flex;align-items:center;gap:4px" data-a="invite">' + I.plus + 'Invite more</button>' : '') + '</div>' + lobbyPlayers(G) +
+      (guests.length ? '<div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--dim)"><span>Tap a player to choose who hides the code first.</span><button class="linkbtn" style="min-height:32px;font-size:13px" data-a="toss">Pick at random</button></div>' : '') + '</div>' +
+      '<div style="display:flex;flex-direction:column;gap:8px"><div style="display:flex;justify-content:space-between;align-items:center"><div class="lab">GAME SETTINGS</div><button class="linkbtn" style="min-height:32px;font-size:14px" data-a="editSettings">Change</button></div>' +
+      '<div class="card rcard">' + rulesList(G) + '</div></div>' +
+      '<div class="bottom" style="flex-direction:column">' + btn + '</div></div>';
+  }
+  // everyone else: the host's settings, a name and a colour, and I'm ready
+  function scrLobby() {
+    var G = L.G, mine = P(me()), name = L.nameDraft !== null ? L.nameDraft : mine.name, canReady = cleanName(name).length > 0;
+    var others = G.order.filter(function (p) { return p !== 'host' && p !== me(); }), slow = others.filter(function (p) { return !P(p).ready; });
+    var btns = !mine.ready ? '<button class="btn btn-p" data-a="ready"' + (canReady ? '' : ' disabled') + '>' + (canReady ? 'I’m ready' : 'Enter a name first') + '</button>'
+      : '<button class="btn btn-g" disabled>' + (slow.length ? 'Waiting for ' + slow.map(function (p) { return P(p).name ? nm(p) : 'a new player'; }).join(', ') : 'Waiting for ' + nm('host') + ' to start') + ' ' + dots + '</button><button class="linkbtn" data-a="unready">Change my name or colour</button>';
+    return '<div class="scr" data-k="lobby" style="gap:18px">' +
+      '<div class="hdr"><div class="hl" style="font-size:14px">Game ' + esc(G.code) + '</div><div style="display:flex;align-items:center;gap:8px"><div class="chip" style="background:rgba(74,222,128,.12);color:#86EFAC;letter-spacing:0;font-weight:600;font-size:12px"><span style="width:7px;height:7px;border-radius:50%;background:#4ADE80"></span>' + G.order.length + ' player' + (G.order.length === 1 ? '' : 's') + '</div>' + helpBtn() + '</div></div>' +
+      connBanner() +
+      '<div><h1 class="disp t" style="font-size:28px">' + (mine.ready ? 'You’re ready' : 'Join ' + (P('host').name ? nm('host') + '’s' : 'the') + ' game') + '</h1><p class="sub">' + (mine.ready ? nm('host') + ' starts the game when everyone is ready.' : nm('host') + ' set the game up. Pick a name and a colour, then tap I’m ready.') + '</p></div>' +
+      nameColourHtml(G) +
+      '<div style="display:flex;flex-direction:column;gap:8px"><div class="lab">GAME SETTINGS</div><div class="card rcard">' + rulesList(G) + '</div></div>' +
+      '<div style="display:flex;flex-direction:column;gap:8px"><div class="lab">PLAYERS</div>' + lobbyPlayers(G) + '</div>' +
+      '<div class="bottom" style="flex-direction:column">' + btns + '</div></div>';
   }
   function scrIntro() {
     var G = L.G, R = G.round, maker = R.maker, brs = crackers(), total = totalRounds();
@@ -2075,9 +2223,9 @@
   function tipText(id) {
     var G = L.G, isHost = L.role === 'host';
     switch (id) {
-      case 'hostwait': return ['Invite your friends', 'Send the link by WhatsApp or SMS, or let them scan the QR code with their camera. Nobody needs to install anything. Up to ' + MAX_PLAYERS + ' players.'];
-      case 'lobby': return ['Welcome!', 'Type your name and pick a colour, then tap I’m ready.' + (isHost ? ' When everyone is ready, you set up the game.' : '')];
-      case 'sides': return isHost ? ['You’re the host', 'Pick who hides the code first and choose the settings. When everyone agrees, tap Start. The Codemaker role passes on every round.'] : ['Almost there', 'The host picks who starts and the settings. If they look good, tap I agree.'];
+      case 'hostsetup': return ['You’re the host', 'Set the game up the way you like it. The others see these settings when they join and only have to get ready. You can still change them later.'];
+      case 'hostwait': return ['Invite your friends', 'Send the link by WhatsApp or SMS, or let them scan the QR code with their camera. Nobody needs to install anything. Up to ' + MAX_PLAYERS + ' players. When everyone is ready, tap Start.'];
+      case 'lobby': return ['Welcome!', 'The host has set the game up: the settings are below. Type your name, pick a colour and tap I’m ready.'];
       case 'makerset': return ['You’re the Codemaker', 'Hide 4 colours behind the shield. The Codebreakers try to guess the exact colours in the exact positions. Tap Lock it in when you’re happy.'];
       case 'bwait': return ['You’re a Codebreaker', nm(G.round.maker) + ' is hiding 4 colours behind the shield. You can start as soon as the code is locked.'];
       case 'bguess': return ['Make a guess', 'Tap a colour, then tap a position. Fill all 4 positions and hand the board over. You get key pegs back: ' + mp('kb') + ' gold = right colour in the right position, ' + mp('kp') + ' white = right colour in the wrong position. They don’t say which peg is which.' + (G.rules.hints ? ' Stuck? A hint explains one of your key pegs for ' + pts(G.rules.hintCost) + '.' : '')];
@@ -2111,6 +2259,13 @@
         '<button class="btn btn-g fxbtn" data-a="fxSend" data-k="snow"><i class="fl"></i>Let it snow' + (one ? ' on ' + nm(to) : '') + '</button></div>' +
         '<button class="linkbtn" style="width:100%;margin-top:8px" data-a="closeSheet">Not now</button></div></div>';
     }
+    if (L.sheet === 'tilt') {
+      return '<div class="sheetbg" data-a="closeSheet"><div class="sheet tiltsheet" role="dialog" aria-modal="true" aria-label="Tilt to look around" data-stop="1">' +
+        '<div class="tiltdemo" aria-hidden="true"><i style="background-image:var(--x-' + XFX.sky() + ')"></i></div><h2 class="disp">Tilt to look around</h2>' +
+        '<p>Tilt your phone and the snowy world behind the game moves with it, as if you look into it. Your phone will ask if that’s OK.</p>' +
+        '<button class="btn btn-p" data-a="tiltAllow">Allow tilting</button>' +
+        '<button class="linkbtn" style="width:100%;margin-top:8px" data-a="tiltNo">Not now</button></div></div>';
+    }
     var G = L.G;
     if (L.sheet === 'rules') {
       return '<div class="sheetbg" data-a="closeSheet"><div class="sheet" role="dialog" aria-modal="true" aria-label="How to play" data-stop="1"><h2 class="disp">How to play</h2><ol>' +
@@ -2125,7 +2280,7 @@
         '<li>With “Score check: every guess”, a wrong score is refused and costs the Codemaker points. Everyone sees it was corrected.</li>' +
         '<li>The Codemaker role passes to the next player every round. Most points after the last round wins.</li></ol>' +
         '<p style="font-size:14px;line-height:1.5;color:var(--mut);margin:0 0 16px">To play: one phone taps <b>Host a game</b> and sends the link (or shows the QR code). The others open that link. Keep screens on while you play.</p>' +
-        '<div style="margin:0 0 14px">' + audioRow(52) + '</div>' +
+        '<div style="margin:0 0 14px">' + audioRow(52) + (XFX.tiltable() ? tiltRow(52) : '') + '</div>' +
         '<button class="btn btn-p" data-a="closeSheet">Got it</button><button class="linkbtn" style="width:100%;margin-top:6px" data-a="tipsOn">Show first-time tips again</button></div></div>';
     }
     if (L.sheet === 'invite') {
@@ -2160,8 +2315,9 @@
     var G = L.G, R = G.round;
     if (!G.players[me()]) return scrJoin();
     switch (G.phase) {
-      case 'lobby': return (L.role === 'host' && G.order.length === 1) ? scrHostWait() : scrLobby();
-      case 'sides': return scrSides();
+      case 'lobby':
+        if (L.role === 'host') return L.hostView === 'setup' ? scrHostSetup() : scrHostWait();
+        return scrLobby();
       case 'level':
         if (L.introSeen !== gk()) return scrIntro();
         return scrLevel();
@@ -2226,8 +2382,8 @@
       if (document.documentElement.getAttribute('data-theme') !== st) document.documentElement.setAttribute('data-theme', st);
       fresh.peg = 0; fresh.key = 0;
       var scr = screenHtml();
-      if (st === 'xmas') scr = scr.replace(/<\/div>\s*$/, '<div class="xground2" aria-hidden="true"></div></div>');
       var newKey = (/data-k="([^"]*)"/.exec(scr) || [])[1] || '';
+      if (st === 'xmas') XFX.scene(newKey);
       var html = scr + tipHtml((/data-k="([^"]*)"/.exec(scr) || [])[1]) + sheetHtml() + (L.toast ? '<div class="toast" role="status">' + esc(L.toast) + '</div>' : '');
       var tpl = document.createElement('template');
       tpl.innerHTML = html;
@@ -2301,6 +2457,9 @@
     localStyle: function (d) { store.set(LS.style, STYLE_NAMES[d.v] ? d.v : 'noir'); render(); },
     invite: function () { L.sheet = 'invite'; render(); },
     closeSheet: function () { L.sheet = null; render(); },
+    tiltAllow: function () { XFX.tiltAllow(); L.sheet = null; render(); },
+    tiltNo: function () { XFX.tiltSet('no'); L.sheet = null; render(); },
+    tilt: function (d) { if (d.v === 'on') XFX.tiltAllow(); else XFX.tiltSet('no'); render(); },
     fxMenu: function () { if (fxTargets().length) { L.sheet = 'fx'; render(); } },
     fxWho: function (d) { L.fxWho = d.p; render(); },
     fxSend: function (d) { fxSend(d.k); },
@@ -2324,15 +2483,21 @@
       if (nameIn) nameIn.blur();
     },
     unready: function () { act({ type: 'ready', on: false }); },
-    toSides: function () { act({ type: 'toSides' }); },
-    toLobby: function () { act({ type: 'toLobby' }); },
+    setupDone: function () {
+      var nameIn = document.getElementById('name-in'), name = cleanName(nameIn ? nameIn.value : (L.nameDraft !== null ? L.nameDraft : P(me()).name));
+      if (!name) return;
+      store.set(LS.profile, { name: name, token: P(me()).token });
+      act({ type: 'profile', name: name }); L.nameDraft = null; L.hostView = 'lobby';
+      if (nameIn) nameIn.blur();
+      render(); window.scrollTo(0, 0);
+    },
+    editSettings: function () { L.hostView = 'setup'; render(); window.scrollTo(0, 0); },
     firstMaker: function (d) { act({ type: 'firstMaker', p: d.p }); },
     toss: function () { var o = L.G.order; act({ type: 'firstMaker', p: o[randInt(o.length)] }); toast('Picked at random'); },
     rule: function (d) { var a = { type: 'rules' }; a[d.k] = ['check', 'mode', 'finish', 'style', 'scoring', 'level', 'pick'].indexOf(d.k) >= 0 ? d.v : +d.v; act(a); },
     lvSel: function (d) { if (LV[d.v]) { L.lvSel = d.v; render(); } },
     lvPick: function () { var lv = L.lvSel; if (LV[lv]) { L.lvSel = null; act({ type: 'level', lv: lv }); } },
     toggle: function (d) { var a = { type: 'rules' }; a[d.k] = !L.G.rules[d.k]; act(a); },
-    agree: function (d) { act({ type: 'agree', on: d.on === '1' }); },
     start: function () { act({ type: 'start' }); },
     kick: function (d) { if (confirm('Remove ' + (L.G.players[d.p] ? L.G.players[d.p].name || 'this player' : 'this player') + ' from the game?')) act({ type: 'kick', p: d.p }); },
     introDone: function () { L.introSeen = gk(); render(); },
@@ -2365,7 +2530,7 @@
   };
   // Sounds for taps; pegs, key pegs and screen changes get theirs from cues().
   var TAPS = { host: 'tap', resume: 'tap', rejoin: 'tap', gojoin: 'tap', home: 'tap', join: 'tap', cancelJoin: 'tap', rules: 'tap', invite: 'tap', closeSheet: 'tap', tipOk: 'tap', tipsOff: 'tap', tipsOn: 'tap',
-    localStyle: 'tap', fxMenu: 'tap', fxWho: 'pick', lvSel: 'pick', lvPick: 'tap', token: 'pick', ready: 'tap', unready: 'tap', toSides: 'tap', toLobby: 'tap', firstMaker: 'tap', toss: 'shuffle', rule: 'tap', toggle: 'tap', agree: 'tap', start: 'tap',
+    localStyle: 'tap', fxMenu: 'tap', tiltAllow: 'tap', tiltNo: 'tap', tilt: 'tap', fxWho: 'pick', lvSel: 'pick', lvPick: 'tap', token: 'pick', ready: 'tap', unready: 'tap', setupDone: 'tap', editSettings: 'tap', firstMaker: 'tap', toss: 'shuffle', rule: 'tap', toggle: 'tap', agree: 'tap', start: 'tap',
     introDone: 'tap', unsecret: 'lift', randomSecret: 'shuffle', pick: 'pick', clearRow: 'lift', handOver: 'whoosh', hintMenu: 'tap', watch: 'tap', unkey: 'lift', clearKeys: 'lift',
     handBack: 'whoosh', revealDone: 'tap', nextReady: 'tap', rematch: 'shuffle', leave: 'tap', copy: 'tap', share: 'tap' };
   function focusCode() { setTimeout(function () { var el = document.getElementById('code-in'); if (el) { try { el.focus(); } catch (e) {} } }, 50); }
@@ -2374,7 +2539,7 @@
     if (!el) return;
     if (el.classList.contains('sheetbg') && e.target.closest('[data-stop]')) return;
     if (el.disabled) return;
-    wake(); SFX.unlock();
+    wake(); SFX.unlock(); XFX.tiltTap();
     var an = el.getAttribute('data-a');
     if (TAPS[an]) SFX.play(TAPS[an]);
     if (an === 'handOver' || an === 'handBack') XFX.dash();

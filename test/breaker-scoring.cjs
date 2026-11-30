@@ -18,22 +18,22 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); };
   const wait = async (p, pre) => { for (let i = 0; i < 150; i++) { const k = await scr(p); if (k && k.startsWith(pre)) return; await sleep(100); } throw new Error('wait ' + pre + ' got ' + (await scr(p))); };
   const guess = async (p, list) => { for (let i = 0; i < 4; i++) { if ((await p.locator(`[data-a="pick"][data-c="${list[i]}"]`).getAttribute('aria-pressed')) !== 'true') await tap(p, `[data-a="pick"][data-c="${list[i]}"]`); await tap(p, `[data-a="hole"][data-i="${i}"]`); } await tap(p, '[data-a="handOver"]'); };
   const score = async (keys) => { await wait(A, 'mscore'); for (const k of keys) await tap(A, `[data-a="key"][data-k="${k}"]`); await tap(A, '[data-a="handBack"]'); };
-  await A.goto(BASE); await A.click('#splash'); await tap(A, '[data-a="host"]'); await wait(A, 'hostwait');
-  const url = (await A.locator('.urlbox').innerText()).trim();
-  for (const p of [B, C]) { await p.goto(url); await p.click('#splash'); await tap(p, '[data-a="join"]'); await wait(p, 'lobby'); }
-  await A.fill('#name-in', 'Anna'); await B.fill('#name-in', 'Bram'); await C.fill('#name-in', 'Cas'); await sleep(400);
-  for (const p of all) await tap(p, '[data-a="ready"]');
-  await sleep(300); await tap(A, '[data-a="toSides"]'); for (const p of all) await wait(p, 'sides');
+  // the host sets the game up before inviting anyone; the others only get ready
+  await A.goto(BASE); await A.click('#splash'); await tap(A, '[data-a="host"]'); await wait(A, 'hostsetup');
+  await A.fill('#name-in', 'Anna');
   await tap(A, '[data-a="rule"][data-k="scoring"][data-v="breaker"]');
   await tap(A, '[data-a="rule"][data-k="mode"][data-v="team"]');
   await tap(A, '[data-a="rule"][data-k="rows"][data-v="8"]');
   await tap(A, '[data-a="rule"][data-k="style"][data-v="xmas"]');
-  await sleep(400);
-  const setting = (await B.locator('text=Codebreakers score: the fewer guesses').count()) > 0;
-  console.log('guest sees scoring setting:', setting); assert(setting, 'setting text on guest');
+  await tap(A, '[data-a="setupDone"]'); await wait(A, 'hostwait');
+  const url = (await A.locator('.urlbox').innerText()).trim();
+  for (const p of [B, C]) { await p.goto(url); await p.click('#splash'); await tap(p, '[data-a="join"]'); await wait(p, 'lobby'); }
+  await B.fill('#name-in', 'Bram'); await C.fill('#name-in', 'Cas'); await sleep(400);
+  const setting = (await B.locator('.rcard').innerText()).includes('Codebreakers score');
+  console.log('guest sees scoring setting:', setting); assert(setting, 'setting on the guest\'s lobby');
   const th = await C.evaluate(() => document.documentElement.getAttribute('data-theme'));
   console.log('guest style follows host:', th); assert(th === 'xmas', 'guest in Christmas style');
-  for (const p of [B, C]) await tap(p, '[data-a="agree"][data-on="1"]');
+  for (const p of [B, C]) await tap(p, '[data-a="ready"]');
   await sleep(300); await tap(A, '[data-a="start"]');
   for (const p of all) await wait(p, 'intro');
   const introLine = await B.locator('text=Codebreakers score: guess 1 is worth 8').count();
