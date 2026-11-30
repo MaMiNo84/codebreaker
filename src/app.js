@@ -2297,21 +2297,6 @@
     document.documentElement.style.setProperty('--rh', rh + 'px');
     document.documentElement.style.setProperty('--hs', Math.max(18, rh - 7) + 'px');
   }
-  // Keep the phone awake while it is in a game, so nobody's screen locks while they wait for their turn.
-  // (A phone that does lock, or switches to another app, reconnects when it comes back.)
-  var awake = { lock: null, pending: false };
-  function keepAwake() {
-    if (!navigator.wakeLock) return;
-    var want = !!L.role && document.visibilityState === 'visible';
-    if (want && !awake.lock && !awake.pending) {
-      awake.pending = true;
-      navigator.wakeLock.request('screen').then(function (l) {
-        awake.pending = false; awake.lock = l;
-        l.addEventListener('release', function () { if (awake.lock === l) awake.lock = null; });
-      }, function () { awake.pending = false; });
-    } else if (!want && awake.lock) { try { awake.lock.release(); } catch (e) {} awake.lock = null; }
-  }
-  document.addEventListener('visibilitychange', keepAwake);
   var rendering = false;
   function render() {
     if (rendering) return;
@@ -2342,7 +2327,6 @@
       cues(L.prevKey || '', newKey);
       L.prevKey = newKey;
     } finally { rendering = false; }
-    keepAwake();
   }
   window.addEventListener('resize', function () { render(); });
   function kind(k) { return (/^[a-z]+/.exec(k) || [''])[0]; }
